@@ -1,8 +1,10 @@
 package com.gym.app.controllers;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URL;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
 import java.util.Locale;
@@ -12,8 +14,10 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.gym.app.models.CheckInRecord;
+import com.gym.app.models.Fee;
 import com.gym.app.models.Member;
 import com.gym.app.models.MembershipPackage;
+import com.gym.app.models.PaymentRecord;
 import com.gym.app.utils.AlertUtil;
 import com.gym.app.utils.SessionContext;
 import com.gym.app.utils.SessionContext.Role;
@@ -184,6 +188,8 @@ public class MainLayoutController {
     private final ObservableList<Member> members = FXCollections.observableArrayList();
     private final ObservableList<CheckInRecord> checkInRecords = FXCollections.observableArrayList();
     private final ObservableList<MembershipPackage> membershipPackages = FXCollections.observableArrayList();
+    private final ObservableList<Fee> fees = FXCollections.observableArrayList();
+    private final ObservableList<PaymentRecord> paymentRecords = FXCollections.observableArrayList();
 
     private AppRoute currentRoute;
     private boolean loggingOut;
@@ -377,6 +383,8 @@ public class MainLayoutController {
                 membershipController.setMembershipPackages(membershipPackages);
             } else if (controller instanceof CheckInController checkInController) {
                 checkInController.setSharedData(members, checkInRecords);
+            } else if (controller instanceof PaymentManagementController paymentController) {
+                paymentController.setSharedData(fees, paymentRecords);
             }
 
             contentArea.getChildren().setAll(view);
@@ -442,6 +450,8 @@ public class MainLayoutController {
         members.clear();
         checkInRecords.clear();
         membershipPackages.clear();
+        fees.clear();
+        paymentRecords.clear();
 
         performLogoutRedirect();
     }
@@ -513,6 +523,65 @@ public class MainLayoutController {
                 new CheckInRecord("MEM-1001", "Nguyen Minh Anh", "Annual", today + " 07:45:00", "Checked In"),
                 new CheckInRecord("MEM-1004", "Pham Duc Huy", "VIP", today + " 08:20:00", "Checked In"),
                 new CheckInRecord("MEM-1002", "Tran Quoc Bao", "Monthly", today + " 09:05:00", "Checked In"));
+
+        LocalDate currentDate = LocalDate.now();
+        Fee membershipFee = new Fee(
+                "FEE-1001",
+                "MEM-1001",
+                "Nguyen Minh Anh",
+                Fee.Category.MEMBERSHIP_FEE,
+                "Annual membership fee",
+                BigDecimal.valueOf(2_880_000),
+                currentDate.plusDays(14),
+                Fee.Status.UNPAID);
+        Fee serviceFee = new Fee(
+                "FEE-1002",
+                "MEM-1002",
+                "Tran Quoc Bao",
+                Fee.Category.SERVICE_FEE,
+                "Personal training sessions",
+                BigDecimal.valueOf(450_000),
+                currentDate.minusDays(5),
+                Fee.Status.OVERDUE);
+        Fee productFee = new Fee(
+                "FEE-1003",
+                "MEM-1004",
+                "Pham Duc Huy",
+                Fee.Category.PRODUCT_FEE,
+                "Gym gloves",
+                BigDecimal.valueOf(250_000),
+                currentDate.minusDays(2),
+                Fee.Status.PAID);
+        Fee otherFee = new Fee(
+                "FEE-1004",
+                null,
+                null,
+                Fee.Category.OTHER_FEE,
+                "Replacement access card",
+                BigDecimal.valueOf(100_000),
+                currentDate.plusDays(7),
+                Fee.Status.CANCELLED);
+
+        fees.setAll(membershipFee, serviceFee, productFee, otherFee);
+        paymentRecords.setAll(
+                PaymentRecord.completed(
+                        "PAY-1001",
+                        productFee,
+                        currentDate.minusDays(2),
+                        PaymentRecord.PaymentMethod.CARD,
+                        "USR-002",
+                        "Le Hoang Mai"),
+                PaymentRecord.completed(
+                        "PAY-1002",
+                        membershipFee,
+                        currentDate.minusDays(1),
+                        PaymentRecord.PaymentMethod.BANK_TRANSFER,
+                        "USR-002",
+                        "Le Hoang Mai").voidPayment(
+                                "Payment was recorded against the wrong transaction.",
+                                LocalDateTime.now(),
+                                "USR-001",
+                                "Tran Minh Quan"));
     }
 
     private String extractInitials(String displayName) {
@@ -545,5 +614,13 @@ public class MainLayoutController {
 
     public ObservableList<CheckInRecord> getCheckInRecords() {
         return checkInRecords;
+    }
+
+    public ObservableList<Fee> getFees() {
+        return fees;
+    }
+
+    public ObservableList<PaymentRecord> getPaymentRecords() {
+        return paymentRecords;
     }
 }

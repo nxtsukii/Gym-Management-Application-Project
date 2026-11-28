@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.gym.app.controllers.RecordPaymentDialogController"
+      prefWidth="540.0"
+      spacing="14.0"
+      style="-fx-background-color: #ffffff; -fx-font-family: 'Segoe UI', 'Arial', sans-serif;">
+
+    <padding>
+        <Insets top="24.0" right="26.0" bottom="22.0" left="26.0"/>
+    </padding>
+
+    <VBox spacing="3.0">
+        <Label text="Record Full Payment" styleClass="page-title"/>
+        <Label text="Review the fee details and enter payment information."
+               styleClass="page-subtitle"/>
+    </VBox>
+
+    <VBox spacing="10.0" styleClass="card">
+        <Label text="Fee Information" styleClass="card-title"/>
+        <GridPane hgap="14.0" vgap="8.0">
+            <columnConstraints>
+                <ColumnConstraints minWidth="112.0" prefWidth="112.0"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+
+            <Label text="Fee ID" styleClass="detail-label" GridPane.rowIndex="0"/>
+            <Label fx:id="feeIdLabel" text="-" styleClass="detail-value"
+                   GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+            <Label text="Member Name" styleClass="detail-label" GridPane.rowIndex="1"/>
+            <Label fx:id="memberNameLabel" text="-" styleClass="detail-value"
+                   GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+            <Label text="Fee Category" styleClass="detail-label" GridPane.rowIndex="2"/>
+            <Label fx:id="feeCategoryLabel" text="-" styleClass="detail-value"
+                   GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+            <Label text="Description" styleClass="detail-label" GridPane.rowIndex="3"/>
+            <Label fx:id="descriptionLabel" text="-" wrapText="true" styleClass="detail-value"
+                   GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+            <Label text="Fee Amount" styleClass="detail-label" GridPane.rowIndex="4"/>
+            <Label fx:id="feeAmountLabel" text="-" styleClass="detail-value"
+                   GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+        </GridPane>
+    </VBox>
+
+    <VBox spacing="10.0" styleClass="card">
+        <Label text="Payment Information" styleClass="card-title"/>
+
+        <VBox spacing="2.0">
+            <Label text="Amount *" styleClass="field-label"/>
+            <TextField fx:id="amountField" editable="false" styleClass="input-field"/>
+        </VBox>
+
+        <HBox spacing="12.0">
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                <Label text="Payment Method *" styleClass="field-label"/>
+                <ComboBox fx:id="paymentMethodComboBox"
+                          promptText="Select method"
+                          maxWidth="Infinity"
+                          styleClass="form-combo"/>
+            </VBox>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                <Label text="Payment Date *" styleClass="field-label"/>
+                <DatePicker fx:id="paymentDatePicker"
+                            maxWidth="Infinity"
+                            styleClass="form-date-picker"/>
+            </VBox>
+        </HBox>
+
+        <VBox spacing="2.0">
+            <Label text="Recorded By" styleClass="field-label"/>
+            <TextField fx:id="recordedByField" editable="false" styleClass="input-field"/>
+        </VBox>
+    </VBox>
+
+    <Label fx:id="validationLabel"
+           text=""
+           managed="false"
+           visible="false"
+           wrapText="true"
+           styleClass="validation-message"/>
+
+    <HBox alignment="CENTER_RIGHT" spacing="10.0">
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Cancel"
+                onAction="#handleCancel"
+                styleClass="secondary-button"/>
+        <Button fx:id="confirmButton"
+                text="Confirm Payment"
+                onAction="#handleConfirmPayment"
+                styleClass="action-primary-button"/>
+    </HBox>
+</VBox>
