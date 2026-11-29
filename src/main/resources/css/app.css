@@ -644,3 +644,7 @@
 .topbar-logout-button:pressed {
     -fx-background-color: #fee2e2;
 }
+
+.date-picker-popup>.month-year-pane>.spinner>.label {
+    -fx-text-fill: #172033;
+}
