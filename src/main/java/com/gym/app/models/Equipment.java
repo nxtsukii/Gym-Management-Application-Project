@@ -18,9 +18,11 @@ public class Equipment {
     private final StringProperty locationZone = new SimpleStringProperty();
     private final ObjectProperty<LocalDate> purchaseDate = new SimpleObjectProperty<>();
     private final ObjectProperty<LocalDate> lastMaintenanceDate = new SimpleObjectProperty<>();
+    private final ObjectProperty<LocalDate> nextMaintenanceDate = new SimpleObjectProperty<>();
     private final StringProperty status = new SimpleStringProperty();
     private final StringProperty notes = new SimpleStringProperty();
 
+    // Preserve 10-argument constructor for backward compatibility
     public Equipment(String equipmentId,
             String name,
             String category,
@@ -31,6 +33,21 @@ public class Equipment {
             LocalDate lastMaintenanceDate,
             String status,
             String notes) {
+        this(equipmentId, name, category, brandModel, serialNumber, locationZone,
+                purchaseDate, lastMaintenanceDate, null, status, notes);
+    }
+
+    public Equipment(String equipmentId,
+            String name,
+            String category,
+            String brandModel,
+            String serialNumber,
+            String locationZone,
+            LocalDate purchaseDate,
+            LocalDate lastMaintenanceDate,
+            LocalDate nextMaintenanceDate,
+            String status,
+            String notes) {
         setEquipmentId(equipmentId);
         setName(name);
         setCategory(category);
@@ -39,6 +56,7 @@ public class Equipment {
         setLocationZone(locationZone);
         setPurchaseDate(purchaseDate);
         setLastMaintenanceDate(lastMaintenanceDate);
+        setNextMaintenanceDate(nextMaintenanceDate);
         setStatus(status);
         setNotes(notes);
     }
@@ -143,6 +161,27 @@ public class Equipment {
         return lastMaintenanceDate;
     }
 
+    public LocalDate getNextMaintenanceDate() {
+        return nextMaintenanceDate.get();
+    }
+
+    public void setNextMaintenanceDate(LocalDate nextMaintenanceDate) {
+        if (nextMaintenanceDate != null) {
+            if (getPurchaseDate() != null && nextMaintenanceDate.isBefore(getPurchaseDate())) {
+                throw new IllegalArgumentException("Next maintenance date cannot be earlier than purchase date.");
+            }
+            if (getLastMaintenanceDate() != null && nextMaintenanceDate.isBefore(getLastMaintenanceDate())) {
+                throw new IllegalArgumentException(
+                        "Next maintenance date cannot be earlier than last maintenance date.");
+            }
+        }
+        this.nextMaintenanceDate.set(nextMaintenanceDate);
+    }
+
+    public ObjectProperty<LocalDate> nextMaintenanceDateProperty() {
+        return nextMaintenanceDate;
+    }
+    
     public String getStatus() {
         return status.get();
     }

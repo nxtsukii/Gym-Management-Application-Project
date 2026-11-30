@@ -136,19 +136,19 @@ public class LoginController {
         try {
             FXMLLoader loader = new FXMLLoader(
                     Objects.requireNonNull(getClass().getResource(WORKSPACE_FXML),
-                            "FrontDeskLayout.fxml was not found"));
+                            "MainLayout.fxml was not found"));
             Parent root = loader.load();
 
             Stage stage = (Stage) usernameField.getScene().getWindow();
-            Scene scene = new Scene(root, 1200, 760);
+            Scene scene = new Scene(root, 1280, 720);
             scene.getStylesheets().add(Objects.requireNonNull(
                     getClass().getResource(APP_CSS),
                     "app.css was not found").toExternalForm());
 
             stage.setMinWidth(980);
             stage.setMinHeight(660);
-            stage.setWidth(1200);
-            stage.setHeight(760);
+            stage.setWidth(1280);
+            stage.setHeight(720);
             stage.setScene(scene);
             stage.centerOnScreen();
         } catch (IOException | RuntimeException e) {

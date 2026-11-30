@@ -15,11 +15,14 @@ import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Control;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -81,6 +84,9 @@ public class EquipmentController {
     private TableColumn<Equipment, LocalDate> lastServicedColumn;
 
     @FXML
+    private TableColumn<Equipment, LocalDate> nextMaintenanceColumn;
+
+    @FXML
     private TableColumn<Equipment, String> statusColumn;
 
     // Right-Side Asset Details & CRUD Form
@@ -92,6 +98,15 @@ public class EquipmentController {
 
     @FXML
     private VBox emptyFormBox;
+
+    @FXML
+    private TabPane assetDetailTabPane;
+
+    @FXML
+    private Tab assetDetailsTab;
+
+    @FXML
+    private Tab maintenanceLogTab;
 
     @FXML
     private ScrollPane formScrollPane;
@@ -148,6 +163,12 @@ public class EquipmentController {
     private Label lastMaintenanceErrorLabel;
 
     @FXML
+    private DatePicker formNextMaintenancePicker;
+
+    @FXML
+    private Label nextMaintenanceErrorLabel;
+
+    @FXML
     private TextArea formNotesArea;
 
     @FXML
@@ -161,6 +182,55 @@ public class EquipmentController {
 
     @FXML
     private Button retireButton;
+
+    // Log / Schedule Maintenance Tab Controls
+    @FXML
+    private ScrollPane maintenanceScrollPane;
+
+    @FXML
+    private Label maintAssetIdLabel;
+
+    @FXML
+    private Label maintAssetNameLabel;
+
+    @FXML
+    private Label maintCurrentStatusBadge;
+
+    @FXML
+    private Label maintCurrentLastDateLabel;
+
+    @FXML
+    private Label maintCurrentNextDateLabel;
+
+    @FXML
+    private DatePicker maintDatePicker;
+
+    @FXML
+    private Label maintDateErrorLabel;
+
+    @FXML
+    private DatePicker maintNextDatePicker;
+
+    @FXML
+    private Label maintNextDateErrorLabel;
+
+    @FXML
+    private CheckBox resetToOperationalCheckBox;
+
+    @FXML
+    private TextArea maintNotesArea;
+
+    @FXML
+    private Label maintNotesErrorLabel;
+
+    @FXML
+    private Label maintValidationLabel;
+
+    @FXML
+    private Button clearMaintFormButton;
+
+    @FXML
+    private Button logMaintenanceButton;
 
     private final StubEquipmentService equipmentService = new StubEquipmentService();
     private ObservableList<Equipment> masterEquipmentList;
@@ -216,20 +286,12 @@ public class EquipmentController {
         brandModelColumn.setCellValueFactory(cellData -> cellData.getValue().brandModelProperty());
         locationColumn.setCellValueFactory(cellData -> cellData.getValue().locationZoneProperty());
         lastServicedColumn.setCellValueFactory(cellData -> cellData.getValue().lastMaintenanceDateProperty());
+        nextMaintenanceColumn.setCellValueFactory(cellData -> cellData.getValue().nextMaintenanceDateProperty());
         statusColumn.setCellValueFactory(cellData -> cellData.getValue().statusProperty());
 
         // Format LocalDate cleanly while preserving chronological sorting
-        lastServicedColumn.setCellFactory(col -> new TableCell<>() {
-            @Override
-            protected void updateItem(LocalDate date, boolean empty) {
-                super.updateItem(date, empty);
-                if (empty) {
-                    setText(null);
-                } else {
-                    setText(date == null ? "-" : DATE_FORMATTER.format(date));
-                }
-            }
-        });
+        lastServicedColumn.setCellFactory(col -> createDateCell());
+        nextMaintenanceColumn.setCellFactory(col -> createDateCell());
 
         // Custom TableCell factory rendering color-coded semantic status pills
         statusColumn.setCellFactory(col -> new TableCell<>() {
@@ -251,6 +313,20 @@ public class EquipmentController {
         });
 
         equipmentTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+    }
+
+    private TableCell<Equipment, LocalDate> createDateCell() {
+        return new TableCell<>() {
+            @Override
+            protected void updateItem(LocalDate date, boolean empty) {
+                super.updateItem(date, empty);
+                if (empty) {
+                    setText(null);
+                } else {
+                    setText(date == null ? "-" : DATE_FORMATTER.format(date));
+                }
+            }
+        };
     }
 
     // Wires ObservableList -> FilteredList -> SortedList and binds TableView
@@ -332,6 +408,22 @@ public class EquipmentController {
         });
 
         formNotesArea.textProperty().addListener((obs, oldVal, newVal) -> hideFormValidation());
+
+        maintDatePicker.valueProperty().addListener((obs, oldVal, newVal) -> {
+            clearFieldError(maintDatePicker, maintDateErrorLabel);
+            clearFieldError(maintNextDatePicker, maintNextDateErrorLabel);
+            hideMaintenanceValidation();
+        });
+
+        maintNextDatePicker.valueProperty().addListener((obs, oldVal, newVal) -> {
+            clearFieldError(maintNextDatePicker, maintNextDateErrorLabel);
+            hideMaintenanceValidation();
+        });
+
+        maintNotesArea.textProperty().addListener((obs, oldVal, newVal) -> {
+            clearFieldError(maintNotesArea, maintNotesErrorLabel);
+            hideMaintenanceValidation();
+        });
     }
 
     private void applyFilters() {
@@ -394,6 +486,11 @@ public class EquipmentController {
         formLastMaintenancePicker.setValue(null);
     }
 
+    @FXML
+    private void handleClearNextMaintenanceDate() {
+        formNextMaintenancePicker.setValue(null);
+    }
+
     // Prepares the right-hand form for Add Asset
     @FXML
     private void handleNewEquipment() {
@@ -406,8 +503,10 @@ public class EquipmentController {
 
         emptyFormBox.setManaged(false);
         emptyFormBox.setVisible(false);
-        formScrollPane.setManaged(true);
-        formScrollPane.setVisible(true);
+        assetDetailTabPane.setManaged(true);
+        assetDetailTabPane.setVisible(true);
+        assetDetailTabPane.getSelectionModel().select(assetDetailsTab);
+        maintenanceLogTab.setDisable(true);
 
         formModeBadge.setText("NEW ASSET");
         formModeBadge.getStyleClass().setAll("badge-active");
@@ -423,6 +522,7 @@ public class EquipmentController {
         formStatusComboBox.setValue(STATUS_OPERATIONAL);
         formPurchaseDatePicker.setValue(LocalDate.now());
         formLastMaintenancePicker.setValue(null);
+        formNextMaintenancePicker.setValue(null);
 
         formNameField.requestFocus();
     }
@@ -438,11 +538,13 @@ public class EquipmentController {
             formStatusComboBox.setValue(STATUS_OPERATIONAL);
             formPurchaseDatePicker.setValue(LocalDate.now());
             formLastMaintenancePicker.setValue(null);
+            formNextMaintenancePicker.setValue(null);
         } else {
             formCategoryComboBox.setValue(null);
             formStatusComboBox.setValue(null);
             formPurchaseDatePicker.setValue(null);
             formLastMaintenancePicker.setValue(null);
+            formNextMaintenancePicker.setValue(null);
         }
 
         formNameField.requestFocus();
@@ -461,11 +563,13 @@ public class EquipmentController {
         selectedEquipment = null;
         clearAllFieldErrors();
         hideFormValidation();
+        clearAllMaintenanceErrors();
+        hideMaintenanceValidation();
 
         emptyFormBox.setManaged(true);
         emptyFormBox.setVisible(true);
-        formScrollPane.setManaged(false);
-        formScrollPane.setVisible(false);
+        assetDetailTabPane.setManaged(false);
+        assetDetailTabPane.setVisible(false);
 
         retireButton.setDisable(true);
         retireButton.setVisible(false);
@@ -484,8 +588,9 @@ public class EquipmentController {
 
         emptyFormBox.setManaged(false);
         emptyFormBox.setVisible(false);
-        formScrollPane.setManaged(true);
-        formScrollPane.setVisible(true);
+        assetDetailTabPane.setManaged(true);
+        assetDetailTabPane.setVisible(true);
+        maintenanceLogTab.setDisable(false);
 
         formModeBadge.setText("EDITING");
         formModeBadge.getStyleClass().setAll("role-chip-staff");
@@ -504,7 +609,190 @@ public class EquipmentController {
         formLocationField.setText(safeText(asset.getLocationZone()));
         formPurchaseDatePicker.setValue(asset.getPurchaseDate());
         formLastMaintenancePicker.setValue(asset.getLastMaintenanceDate());
+        formNextMaintenancePicker.setValue(asset.getNextMaintenanceDate());
         formNotesArea.setText(safeText(asset.getNotes()));
+
+        populateMaintenanceTab(asset);
+    }
+
+    // Populate Log / Schedule Maintenance tab snapshot and default inputs
+    private void populateMaintenanceTab(Equipment asset) {
+        clearAllMaintenanceErrors();
+        hideMaintenanceValidation();
+
+        maintAssetIdLabel.setText(safeText(asset.getEquipmentId()));
+        maintAssetNameLabel.setText(safeText(asset.getName()));
+        maintCurrentStatusBadge.setText(safeText(asset.getStatus()));
+        applyStatusBadgeStyle(maintCurrentStatusBadge, asset.getStatus());
+
+        maintCurrentLastDateLabel.setText(asset.getLastMaintenanceDate() == null
+                ? "-"
+                : DATE_FORMATTER.format(asset.getLastMaintenanceDate()));
+        maintCurrentNextDateLabel.setText(asset.getNextMaintenanceDate() == null
+                ? "-"
+                : DATE_FORMATTER.format(asset.getNextMaintenanceDate()));
+
+        LocalDate today = LocalDate.now();
+        maintDatePicker.setValue(today);
+        LocalDate existingNext = asset.getNextMaintenanceDate();
+        maintNextDatePicker.setValue(existingNext != null && existingNext.isAfter(today)
+                ? existingNext
+                : today.plusMonths(3));
+        resetToOperationalCheckBox.setSelected(true);
+        maintNotesArea.clear();
+    }
+
+    @FXML
+    private void handleSuggestThreeMonthsMaintenance() {
+        LocalDate baseDate = maintDatePicker.getValue() != null ? maintDatePicker.getValue() : LocalDate.now();
+        maintNextDatePicker.setValue(baseDate.plusMonths(3));
+    }
+
+    // Clear next scheduled maintenance date
+    @FXML
+    private void handleClearMaintNextDate() {
+        maintNextDatePicker.setValue(null);
+    }
+
+    // Reset maintenance form inputs without mutating the asset
+    @FXML
+    private void handleClearMaintenanceForm() {
+        clearAllMaintenanceErrors();
+        hideMaintenanceValidation();
+        LocalDate today = LocalDate.now();
+        maintDatePicker.setValue(today);
+        maintNextDatePicker.setValue(today.plusMonths(3));
+        resetToOperationalCheckBox.setSelected(true);
+        maintNotesArea.clear();
+        maintNotesArea.requestFocus();
+    }
+
+    // Record maintenance date & notes, reset status to Operational, and update n
+    // xtMaintenanceDate
+    @FXML
+    private void handleLogMaintenance() {
+        if (currentMode != FormMode.EDIT || selectedEquipment == null) {
+            showMaintenanceValidation("Select an equipment asset from the inventory table first.");
+            return;
+        }
+
+        if (!validateMaintenanceInputs()) {
+            return;
+        }
+
+        LocalDate maintDate = maintDatePicker.getValue();
+        LocalDate nextMaintDate = maintNextDatePicker.getValue();
+        boolean resetOperational = resetToOperationalCheckBox.isSelected();
+        String maintNotes = safeText(maintNotesArea.getText());
+
+        // Update model properties so TableView cells and status pill refresh
+        // immediately
+        selectedEquipment.setLastMaintenanceDate(maintDate);
+        selectedEquipment.setNextMaintenanceDate(nextMaintDate);
+        if (resetOperational) {
+            selectedEquipment.setStatus(STATUS_OPERATIONAL);
+        }
+
+        String formattedLogEntry = "[" + DATE_FORMATTER.format(maintDate) + " Maintenance] " + maintNotes;
+        String existingNotes = safeText(selectedEquipment.getNotes());
+        String updatedNotes = existingNotes.isEmpty()
+                ? formattedLogEntry
+                : existingNotes + "\n" + formattedLogEntry;
+        selectedEquipment.setNotes(updatedNotes);
+
+        Equipment maintainedAsset = selectedEquipment;
+        equipmentTable.refresh();
+        applyFilters();
+
+        String statusOutcome = resetOperational
+                ? " and reset status to Operational"
+                : " (status kept as " + maintainedAsset.getStatus() + ")";
+        String nextScheduleOutcome = nextMaintDate != null
+                ? "; next maintenance scheduled for " + DATE_FORMATTER.format(nextMaintDate)
+                : "";
+
+        if (filteredEquipmentList.contains(maintainedAsset)) {
+            equipmentTable.getSelectionModel().select(maintainedAsset);
+            equipmentTable.scrollTo(maintainedAsset);
+            enterEditMode(maintainedAsset);
+            assetDetailTabPane.getSelectionModel().select(maintenanceLogTab);
+            showBanner("Logged maintenance for " + maintainedAsset.getEquipmentId()
+                    + " (" + maintainedAsset.getName() + ")" + statusOutcome + nextScheduleOutcome + ".",
+                    "banner-success");
+        } else {
+            equipmentTable.getSelectionModel().clearSelection();
+            enterEmptyState();
+            showBanner("Logged maintenance for " + maintainedAsset.getEquipmentId()
+                    + " (" + maintainedAsset.getName() + ")" + statusOutcome
+                    + "; asset is now hidden by the active status filter.", "banner-info");
+        }
+    }
+
+    // Strict inline validation for Log / Schedule Maintenance inputs
+    private boolean validateMaintenanceInputs() {
+        clearAllMaintenanceErrors();
+        hideMaintenanceValidation();
+
+        Control firstInvalid = null;
+        int errorCount = 0;
+        LocalDate today = LocalDate.now();
+        LocalDate purchaseDate = selectedEquipment != null ? selectedEquipment.getPurchaseDate() : null;
+
+        LocalDate maintDate = maintDatePicker.getValue();
+        if (maintDate == null) {
+            markFieldError(maintDatePicker, maintDateErrorLabel, "Maintenance date is required.");
+            firstInvalid = maintDatePicker;
+            errorCount++;
+        } else if (maintDate.isAfter(today)) {
+            markFieldError(maintDatePicker, maintDateErrorLabel, "Maintenance date cannot be in the future.");
+            firstInvalid = maintDatePicker;
+            errorCount++;
+        } else if (purchaseDate != null && maintDate.isBefore(purchaseDate)) {
+            markFieldError(maintDatePicker, maintDateErrorLabel,
+                    "Maintenance date cannot precede purchase date (" + DATE_FORMATTER.format(purchaseDate) + ").");
+            firstInvalid = maintDatePicker;
+            errorCount++;
+        }
+
+        LocalDate nextMaintDate = maintNextDatePicker.getValue();
+        if (nextMaintDate != null) {
+            if (maintDate != null && nextMaintDate.isBefore(maintDate)) {
+                markFieldError(maintNextDatePicker, maintNextDateErrorLabel,
+                        "Next maintenance date cannot be earlier than maintenance date.");
+                if (firstInvalid == null) {
+                    firstInvalid = maintNextDatePicker;
+                }
+                errorCount++;
+            } else if (purchaseDate != null && nextMaintDate.isBefore(purchaseDate)) {
+                markFieldError(maintNextDatePicker, maintNextDateErrorLabel,
+                        "Next maintenance date cannot precede purchase date.");
+                if (firstInvalid == null) {
+                    firstInvalid = maintNextDatePicker;
+                }
+                errorCount++;
+            }
+        }
+
+        String notes = safeText(maintNotesArea.getText());
+        if (notes.isEmpty()) {
+            markFieldError(maintNotesArea, maintNotesErrorLabel,
+                    "Enter maintenance notes describing the service or inspection.");
+            if (firstInvalid == null) {
+                firstInvalid = maintNotesArea;
+            }
+            errorCount++;
+        }
+
+        if (errorCount > 0) {
+            showMaintenanceValidation("Please fix the highlighted "
+                    + (errorCount == 1 ? "field" : errorCount + " fields") + " before logging maintenance.");
+            if (firstInvalid != null) {
+                firstInvalid.requestFocus();
+            }
+            return false;
+        }
+
+        return true;
     }
 
     // Handles both Add Asset and Edit Asset after validation
@@ -532,6 +820,7 @@ public class EquipmentController {
         String locationZone = safeText(formLocationField.getText());
         LocalDate purchaseDate = formPurchaseDatePicker.getValue();
         LocalDate lastMaintenanceDate = formLastMaintenancePicker.getValue();
+        LocalDate nextMaintenanceDate = formNextMaintenancePicker.getValue();
         String notes = safeText(formNotesArea.getText());
 
         if (currentMode == FormMode.CREATE) {
@@ -549,6 +838,7 @@ public class EquipmentController {
                     locationZone,
                     purchaseDate,
                     lastMaintenanceDate,
+                    nextMaintenanceDate,
                     status,
                     notes);
 
@@ -577,6 +867,7 @@ public class EquipmentController {
         selectedEquipment.setLocationZone(locationZone);
         selectedEquipment.setPurchaseDate(purchaseDate);
         selectedEquipment.setLastMaintenanceDate(lastMaintenanceDate);
+        selectedEquipment.setNextMaintenanceDate(nextMaintenanceDate);
         selectedEquipment.setNotes(notes);
 
         Equipment updatedAsset = selectedEquipment;
@@ -585,6 +876,7 @@ public class EquipmentController {
 
         if (filteredEquipmentList.contains(updatedAsset)) {
             equipmentTable.getSelectionModel().select(updatedAsset);
+            populateMaintenanceTab(updatedAsset);
             showBanner("Updated equipment asset " + updatedAsset.getEquipmentId()
                     + " (" + updatedAsset.getName() + ").", "banner-success");
         } else {
@@ -729,6 +1021,25 @@ public class EquipmentController {
             }
         }
 
+        LocalDate nextMaintenance = formNextMaintenancePicker.getValue();
+        if (nextMaintenance != null) {
+            if (purchaseDate != null && nextMaintenance.isBefore(purchaseDate)) {
+                markFieldError(formNextMaintenancePicker, nextMaintenanceErrorLabel,
+                        "Next maintenance date cannot precede purchase date.");
+                if (firstInvalidControl == null) {
+                    firstInvalidControl = formNextMaintenancePicker;
+                }
+                errorCount++;
+            } else if (lastMaintenance != null && nextMaintenance.isBefore(lastMaintenance)) {
+                markFieldError(formNextMaintenancePicker, nextMaintenanceErrorLabel,
+                        "Next maintenance date cannot precede last serviced date.");
+                if (firstInvalidControl == null) {
+                    firstInvalidControl = formNextMaintenancePicker;
+                }
+                errorCount++;
+            }
+        }
+
         if (errorCount > 0) {
             showFormValidation("Please fix the highlighted "
                     + (errorCount == 1 ? "field" : errorCount + " fields") + " before saving.");
@@ -794,6 +1105,13 @@ public class EquipmentController {
         clearFieldError(formLocationField, locationErrorLabel);
         clearFieldError(formPurchaseDatePicker, purchaseDateErrorLabel);
         clearFieldError(formLastMaintenancePicker, lastMaintenanceErrorLabel);
+        clearFieldError(formNextMaintenancePicker, nextMaintenanceErrorLabel);
+    }
+
+    private void clearAllMaintenanceErrors() {
+        clearFieldError(maintDatePicker, maintDateErrorLabel);
+        clearFieldError(maintNextDatePicker, maintNextDateErrorLabel);
+        clearFieldError(maintNotesArea, maintNotesErrorLabel);
     }
 
     private void updateEquipmentCount() {
@@ -825,6 +1143,18 @@ public class EquipmentController {
         formValidationLabel.setText("");
         formValidationLabel.setManaged(false);
         formValidationLabel.setVisible(false);
+    }
+
+    private void showMaintenanceValidation(String message) {
+        maintValidationLabel.setText(message);
+        maintValidationLabel.setManaged(true);
+        maintValidationLabel.setVisible(true);
+    }
+
+    private void hideMaintenanceValidation() {
+        maintValidationLabel.setText("");
+        maintValidationLabel.setManaged(false);
+        maintValidationLabel.setVisible(false);
     }
 
     private Window resolveWindow() {

@@ -83,6 +83,7 @@ public class StubEquipmentService {
                         "Cardio Deck - Zone A",
                         today.minusYears(2).minusMonths(3),
                         today.minusMonths(1),
+                        today.plusMonths(2),
                         "Operational",
                         "Belt tension and motor calibration verified."),
                 new Equipment(
@@ -94,6 +95,7 @@ public class StubEquipmentService {
                         "Free Weights - Zone B",
                         today.minusYears(3),
                         today.minusMonths(4),
+                        today.plusMonths(2),
                         "Operational",
                         "Includes J-cups, safety spotter arms, and pull-up bar."),
                 new Equipment(
@@ -105,6 +107,7 @@ public class StubEquipmentService {
                         "Functional Floor - Zone C",
                         today.minusYears(1).minusMonths(8),
                         today.minusMonths(6),
+                        today.minusDays(5),
                         "Needs Maintenance",
                         "Left pulley cable shows minor fraying; replacement cable ordered."),
                 new Equipment(
@@ -116,6 +119,7 @@ public class StubEquipmentService {
                         "Cardio Deck - Zone A",
                         today.minusYears(1).minusMonths(2),
                         today.minusWeeks(3),
+                        today.plusMonths(2).plusWeeks(1),
                         "Operational",
                         "Flywheel damper cleaned and PM5 firmware updated."),
                 new Equipment(
@@ -127,6 +131,7 @@ public class StubEquipmentService {
                         "Heavy Strength - Zone B",
                         today.minusYears(4),
                         today.minusMonths(8),
+                        null,
                         "Out of Service",
                         "Linear guide bearing seized; tagged out awaiting technician."),
                 new Equipment(
@@ -138,6 +143,7 @@ public class StubEquipmentService {
                         "Cardio Deck - Zone A",
                         today.minusYears(2).minusMonths(6),
                         today.minusMonths(5),
+                        today,
                         "Needs Maintenance",
                         "Step brake sensor triggers intermittent warning at level 12+."),
                 new Equipment(
@@ -149,6 +155,7 @@ public class StubEquipmentService {
                         "Free Weights - Zone B",
                         today.minusYears(1),
                         null,
+                        today.plusMonths(6),
                         "Operational",
                         "Complete 20-pair set with 3-tier storage rack."),
                 new Equipment(
@@ -160,6 +167,7 @@ public class StubEquipmentService {
                         "Selectorized Line - Zone C",
                         today.minusYears(3).minusMonths(5),
                         today.minusMonths(9),
+                        null,
                         "Out of Service",
                         "Main weight-stack selector pin housing cracked; retired pending disposal.")));
     }
