@@ -7,11 +7,15 @@ CREATE DATABASE IF NOT EXISTS gym_management
 
 USE gym_management;
 
+-- Setup provisions one owner account and one shared staff account; the role constraint prevents duplicates.
 CREATE TABLE app_accounts (
     account_id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    `role` ENUM('OWNER', 'STAFF') NOT NULL
+    `role` ENUM('OWNER', 'STAFF') NOT NULL,
+
+    CONSTRAINT uq_app_accounts_role
+        UNIQUE (`role`)
 );
 
 CREATE TABLE members (
@@ -22,7 +26,7 @@ CREATE TABLE members (
     joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Membership date-range overlap is validated by the application service.
+-- Membership date ranges for the same member must not overlap; the application service validates this.
 CREATE TABLE memberships (
     membership_id INT AUTO_INCREMENT PRIMARY KEY,
     member_id INT NOT NULL,
@@ -59,14 +63,16 @@ CREATE TABLE payments (
         ON DELETE RESTRICT,
 
     CONSTRAINT chk_payment_amount
-        CHECK (amount > 0),
+        CHECK (amount >= 0),
 
-    -- The payment service must also verify amount equals the membership fee.
+    -- The payment service must verify amount equals the membership fee.
+    -- A zero-amount payment records settlement of a zero-fee membership.
     CONSTRAINT uq_payments_membership
         UNIQUE (membership_id)
 );
 
--- The one-check-in-per-day rule is validated by the application service.
+-- The application service allows check-in only for an active membership and enforces
+-- one check-in per member per calendar day across all of that member's memberships.
 CREATE TABLE attendance (
     attendance_id INT AUTO_INCREMENT PRIMARY KEY,
     membership_id INT NOT NULL,
