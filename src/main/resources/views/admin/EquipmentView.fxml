@@ -1,0 +1,497 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.gym.app.controllers.EquipmentController"
+      spacing="16.0">
+
+    <!-- Top Filter Bar: Instant Keyword Search + Status Filter ComboBox -->
+    <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="card">
+        <TextField fx:id="searchField"
+                   promptText="Instant search by ID, asset name, category, brand/model, serial, or zone..."
+                   HBox.hgrow="ALWAYS"
+                   styleClass="search-field"/>
+
+        <ComboBox fx:id="statusFilterComboBox"
+                  prefWidth="195.0"
+                  minWidth="175.0"
+                  promptText="Filter by Status"
+                  styleClass="form-combo"/>
+
+        <Button text="Reset"
+                onAction="#handleResetFilters"
+                styleClass="secondary-button"/>
+    </HBox>
+
+    <!-- Non-Blocking Feedback Banner -->
+    <Label fx:id="feedbackBanner"
+           text=""
+           managed="false"
+           visible="false"
+           maxWidth="Infinity"
+           wrapText="true"/>
+
+    <!-- Split-Pane Layout: Left Inventory TableView + Right Asset Management & Maintenance Pane -->
+    <SplitPane dividerPositions="0.64"
+               VBox.vgrow="ALWAYS"
+               style="-fx-background-color: transparent; -fx-padding: 0;">
+
+        <!-- Left / Center Pane: Equipment Inventory TableView -->
+        <VBox spacing="12.0" minWidth="470.0" styleClass="card">
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <Label text="Equipment Inventory" styleClass="card-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="equipmentCountLabel"
+                       text="Showing 0 of 0 assets"
+                       styleClass="card-subtitle"/>
+            </HBox>
+
+            <TableView fx:id="equipmentTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="idColumn" text="ID"
+                                 minWidth="92.0" prefWidth="100.0"/>
+                    <TableColumn fx:id="nameColumn" text="Equipment Name"
+                                 minWidth="160.0" prefWidth="185.0"/>
+                    <TableColumn fx:id="categoryColumn" text="Category"
+                                 minWidth="120.0" prefWidth="135.0"/>
+                    <TableColumn fx:id="brandModelColumn" text="Brand &amp; Model"
+                                 minWidth="145.0" prefWidth="170.0"/>
+                    <TableColumn fx:id="locationColumn" text="Location / Zone"
+                                 minWidth="140.0" prefWidth="160.0"/>
+                    <TableColumn fx:id="lastServicedColumn" text="Last Serviced"
+                                 minWidth="110.0" prefWidth="120.0"/>
+                    <TableColumn fx:id="nextMaintenanceColumn" text="Next Maintenance"
+                                 minWidth="120.0" prefWidth="130.0"/>
+                    <TableColumn fx:id="statusColumn" text="Status"
+                                 minWidth="145.0" prefWidth="155.0"/>
+                </columns>
+                <placeholder>
+                    <Label text="No matching equipment assets found."
+                           styleClass="card-subtitle"/>
+                </placeholder>
+            </TableView>
+        </VBox>
+
+        <!-- Right Pane: Asset Details CRUD & Log / Schedule Maintenance -->
+        <VBox minWidth="330.0" prefWidth="385.0" spacing="12.0" styleClass="card">
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Label text="Asset Management" styleClass="card-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="formModeBadge"
+                       text="NO SELECTION"
+                       styleClass="badge-neutral"/>
+                <Button fx:id="newEquipmentButton"
+                        text="+ New"
+                        onAction="#handleNewEquipment"
+                        styleClass="secondary-button"
+                        style="-fx-padding: 5px 11px; -fx-font-size: 12px;"/>
+            </HBox>
+
+            <Separator/>
+
+            <!-- Empty State Placeholder when no asset is selected and not in Create mode -->
+            <VBox fx:id="emptyFormBox"
+                  alignment="CENTER_LEFT"
+                  spacing="12.0"
+                  VBox.vgrow="ALWAYS">
+                <Label text="Select a machine or equipment asset from the inventory table to edit its profile, log or schedule maintenance, or retire it."
+                       wrapText="true"
+                       styleClass="card-subtitle"/>
+                <Button text="+ New Equipment"
+                        onAction="#handleNewEquipment"
+                        styleClass="action-primary-button"/>
+            </VBox>
+
+            <!-- TabPane housing Asset Details CRUD and Log / Schedule Maintenance -->
+            <TabPane fx:id="assetDetailTabPane"
+                     tabClosingPolicy="UNAVAILABLE"
+                     managed="false"
+                     visible="false"
+                     VBox.vgrow="ALWAYS">
+                <tabs>
+                    <!-- Tab 1: Asset Details (Add / Edit / Retire) -->
+                    <Tab fx:id="assetDetailsTab" text="Asset Details">
+                        <content>
+                            <ScrollPane fx:id="formScrollPane"
+                                        fitToWidth="true"
+                                        style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 8 0 0 0;">
+                                <VBox spacing="10.0" style="-fx-padding: 2 4 6 2;">
+
+                                    <!-- Read-only Auto-Generated / Assigned Asset ID -->
+                                    <VBox spacing="3.0">
+                                        <Label text="ASSET ID" styleClass="detail-label"/>
+                                        <TextField fx:id="formEquipmentIdField"
+                                                   editable="false"
+                                                   focusTraversable="false"
+                                                   styleClass="input-field"
+                                                   style="-fx-background-color: #f8fafc; -fx-text-fill: #667085;"/>
+                                    </VBox>
+
+                                    <!-- Equipment Name -->
+                                    <VBox spacing="3.0">
+                                        <Label text="EQUIPMENT NAME *" styleClass="detail-label"/>
+                                        <TextField fx:id="formNameField"
+                                                   promptText="e.g. Commercial Treadmill T90"
+                                                   styleClass="input-field"/>
+                                        <Label fx:id="nameErrorLabel"
+                                               text=""
+                                               managed="false"
+                                               visible="false"
+                                               wrapText="true"
+                                               styleClass="validation-message"
+                                               style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                    </VBox>
+
+                                    <!-- Category & Operational Status Row -->
+                                    <HBox spacing="10.0">
+                                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                            <Label text="CATEGORY *" styleClass="detail-label"/>
+                                            <ComboBox fx:id="formCategoryComboBox"
+                                                      maxWidth="Infinity"
+                                                      promptText="Select category"
+                                                      styleClass="form-combo"/>
+                                            <Label fx:id="categoryErrorLabel"
+                                                   text=""
+                                                   managed="false"
+                                                   visible="false"
+                                                   wrapText="true"
+                                                   styleClass="validation-message"
+                                                   style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                        </VBox>
+
+                                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                            <Label text="STATUS *" styleClass="detail-label"/>
+                                            <ComboBox fx:id="formStatusComboBox"
+                                                      maxWidth="Infinity"
+                                                      promptText="Select status"
+                                                      styleClass="form-combo"/>
+                                            <Label fx:id="statusErrorLabel"
+                                                   text=""
+                                                   managed="false"
+                                                   visible="false"
+                                                   wrapText="true"
+                                                   styleClass="validation-message"
+                                                   style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                        </VBox>
+                                    </HBox>
+
+                                    <!-- Brand / Model & Optional Unique Serial Number Row -->
+                                    <HBox spacing="10.0">
+                                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                            <Label text="BRAND / MODEL *" styleClass="detail-label"/>
+                                            <TextField fx:id="formBrandModelField"
+                                                       promptText="e.g. Life Fitness T90"
+                                                       styleClass="input-field"/>
+                                            <Label fx:id="brandModelErrorLabel"
+                                                   text=""
+                                                   managed="false"
+                                                   visible="false"
+                                                   wrapText="true"
+                                                   styleClass="validation-message"
+                                                   style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                        </VBox>
+
+                                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                            <Label text="SERIAL NUMBER" styleClass="detail-label"/>
+                                            <TextField fx:id="formSerialNumberField"
+                                                       promptText="e.g. LF-T90-88412"
+                                                       styleClass="input-field"/>
+                                            <Label fx:id="serialNumberErrorLabel"
+                                                   text=""
+                                                   managed="false"
+                                                   visible="false"
+                                                   wrapText="true"
+                                                   styleClass="validation-message"
+                                                   style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                        </VBox>
+                                    </HBox>
+
+                                    <!-- Location / Gym Floor Zone -->
+                                    <VBox spacing="3.0">
+                                        <Label text="LOCATION / ZONE *" styleClass="detail-label"/>
+                                        <TextField fx:id="formLocationField"
+                                                   promptText="e.g. Cardio Deck - Zone A"
+                                                   styleClass="input-field"/>
+                                        <Label fx:id="locationErrorLabel"
+                                               text=""
+                                               managed="false"
+                                               visible="false"
+                                               wrapText="true"
+                                               styleClass="validation-message"
+                                               style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                    </VBox>
+
+                                    <!-- Purchase Date & Last Serviced Date Row -->
+                                    <HBox spacing="10.0">
+                                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                            <Label text="PURCHASE DATE *" styleClass="detail-label"/>
+                                            <DatePicker fx:id="formPurchaseDatePicker"
+                                                        editable="false"
+                                                        maxWidth="Infinity"
+                                                        styleClass="form-date-picker"/>
+                                            <Label fx:id="purchaseDateErrorLabel"
+                                                   text=""
+                                                   managed="false"
+                                                   visible="false"
+                                                   wrapText="true"
+                                                   styleClass="validation-message"
+                                                   style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                        </VBox>
+
+                                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                            <HBox alignment="CENTER_LEFT" spacing="4.0">
+                                                <Label text="LAST SERVICED" styleClass="detail-label"/>
+                                                <Region HBox.hgrow="ALWAYS"/>
+                                                <Button text="Clear"
+                                                        onAction="#handleClearLastMaintenanceDate"
+                                                        styleClass="secondary-button"
+                                                        style="-fx-padding: 1px 6px; -fx-font-size: 10px;"/>
+                                            </HBox>
+                                            <DatePicker fx:id="formLastMaintenancePicker"
+                                                        editable="false"
+                                                        maxWidth="Infinity"
+                                                        styleClass="form-date-picker"/>
+                                            <Label fx:id="lastMaintenanceErrorLabel"
+                                                   text=""
+                                                   managed="false"
+                                                   visible="false"
+                                                   wrapText="true"
+                                                   styleClass="validation-message"
+                                                   style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                        </VBox>
+                                    </HBox>
+
+                                    <!-- Next Scheduled Maintenance Date Picker -->
+                                    <VBox spacing="3.0">
+                                        <HBox alignment="CENTER_LEFT" spacing="4.0">
+                                            <Label text="NEXT MAINTENANCE DATE" styleClass="detail-label"/>
+                                            <Region HBox.hgrow="ALWAYS"/>
+                                            <Button text="Clear"
+                                                    onAction="#handleClearNextMaintenanceDate"
+                                                    styleClass="secondary-button"
+                                                    style="-fx-padding: 1px 6px; -fx-font-size: 10px;"/>
+                                        </HBox>
+                                        <DatePicker fx:id="formNextMaintenancePicker"
+                                                    editable="false"
+                                                    maxWidth="Infinity"
+                                                    styleClass="form-date-picker"/>
+                                        <Label fx:id="nextMaintenanceErrorLabel"
+                                               text=""
+                                               managed="false"
+                                               visible="false"
+                                               wrapText="true"
+                                               styleClass="validation-message"
+                                               style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                    </VBox>
+
+                                    <!-- Condition / Service Notes -->
+                                    <VBox spacing="3.0">
+                                        <Label text="CONDITION / MAINTENANCE NOTES" styleClass="detail-label"/>
+                                        <TextArea fx:id="formNotesArea"
+                                                  promptText="Optional condition notes, technician remarks, or safety warnings..."
+                                                  prefRowCount="3"
+                                                  wrapText="true"
+                                                  styleClass="input-field"/>
+                                    </VBox>
+
+                                    <!-- Form-Level Summary Validation Message -->
+                                    <Label fx:id="formValidationLabel"
+                                           text=""
+                                           managed="false"
+                                           visible="false"
+                                           wrapText="true"
+                                           styleClass="validation-message"/>
+
+                                    <!-- Right-Hand Form CRUD Actions -->
+                                    <VBox spacing="8.0" style="-fx-padding: 6 0 0 0;">
+                                        <HBox spacing="10.0">
+                                            <Button fx:id="clearFormButton"
+                                                    text="Clear Form"
+                                                    onAction="#handleClearForm"
+                                                    HBox.hgrow="ALWAYS"
+                                                    maxWidth="Infinity"
+                                                    styleClass="secondary-button"/>
+
+                                            <Button fx:id="saveButton"
+                                                    text="Save"
+                                                    onAction="#handleSaveEquipment"
+                                                    HBox.hgrow="ALWAYS"
+                                                    maxWidth="Infinity"
+                                                    styleClass="action-primary-button"/>
+                                        </HBox>
+
+                                        <Button fx:id="retireButton"
+                                                text="Retire / Remove Asset"
+                                                onAction="#handleRetireEquipment"
+                                                managed="false"
+                                                visible="false"
+                                                disable="true"
+                                                maxWidth="Infinity"
+                                                styleClass="danger-button"/>
+                                    </VBox>
+                                </VBox>
+                            </ScrollPane>
+                        </content>
+                    </Tab>
+
+                    <!-- Tab 2 - Log / Schedule Maintenance -->
+                    <Tab fx:id="maintenanceLogTab" text="Log / Schedule Maintenance">
+                        <content>
+                            <ScrollPane fx:id="maintenanceScrollPane"
+                                        fitToWidth="true"
+                                        style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 8 0 0 0;">
+                                <VBox spacing="11.0" style="-fx-padding: 2 4 6 2;">
+
+                                    <!-- Selected Asset Current Maintenance Snapshot -->
+                                    <VBox spacing="6.0"
+                                          style="-fx-background-color: #f8fafc; -fx-background-radius: 8px; -fx-border-color: #e2e8f0; -fx-border-radius: 8px; -fx-padding: 10px 12px;">
+                                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                            <Label fx:id="maintAssetIdLabel"
+                                                   text="EQP-0000"
+                                                   styleClass="detail-label"/>
+                                            <Region HBox.hgrow="ALWAYS"/>
+                                            <Label fx:id="maintCurrentStatusBadge"
+                                                   text="Operational"
+                                                   styleClass="badge-neutral"/>
+                                        </HBox>
+
+                                        <Label fx:id="maintAssetNameLabel"
+                                               text="Selected Equipment"
+                                               wrapText="true"
+                                               styleClass="detail-value"/>
+
+                                        <HBox spacing="12.0">
+                                            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                                                <Label text="LAST SERVICED" styleClass="detail-label"/>
+                                                <Label fx:id="maintCurrentLastDateLabel"
+                                                       text="-"
+                                                       styleClass="detail-value"/>
+                                            </VBox>
+
+                                            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                                                <Label text="NEXT SCHEDULED" styleClass="detail-label"/>
+                                                <Label fx:id="maintCurrentNextDateLabel"
+                                                       text="-"
+                                                       styleClass="detail-value"/>
+                                            </VBox>
+                                        </HBox>
+                                    </VBox>
+
+                                    <!-- Maintenance Performed Date -->
+                                    <VBox spacing="3.0">
+                                        <Label text="MAINTENANCE DATE *" styleClass="detail-label"/>
+                                        <DatePicker fx:id="maintDatePicker"
+                                                    editable="false"
+                                                    maxWidth="Infinity"
+                                                    styleClass="form-date-picker"/>
+                                        <Label fx:id="maintDateErrorLabel"
+                                               text=""
+                                               managed="false"
+                                               visible="false"
+                                               wrapText="true"
+                                               styleClass="validation-message"
+                                               style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                    </VBox>
+
+                                    <!-- Next Scheduled Maintenance Date + Quick Preset -->
+                                    <VBox spacing="3.0">
+                                        <HBox alignment="CENTER_LEFT" spacing="4.0">
+                                            <Label text="NEXT MAINTENANCE DATE" styleClass="detail-label"/>
+                                            <Region HBox.hgrow="ALWAYS"/>
+                                            <Button text="+3M"
+                                                    onAction="#handleSuggestThreeMonthsMaintenance"
+                                                    styleClass="secondary-button"
+                                                    style="-fx-padding: 1px 6px; -fx-font-size: 10px;"/>
+                                            <Button text="Clear"
+                                                    onAction="#handleClearMaintNextDate"
+                                                    styleClass="secondary-button"
+                                                    style="-fx-padding: 1px 6px; -fx-font-size: 10px;"/>
+                                        </HBox>
+                                        <DatePicker fx:id="maintNextDatePicker"
+                                                    editable="false"
+                                                    maxWidth="Infinity"
+                                                    styleClass="form-date-picker"/>
+                                        <Label fx:id="maintNextDateErrorLabel"
+                                               text=""
+                                               managed="false"
+                                               visible="false"
+                                               wrapText="true"
+                                               styleClass="validation-message"
+                                               style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                    </VBox>
+
+                                    <!-- Reset Status to Operational Option -->
+                                    <CheckBox fx:id="resetToOperationalCheckBox"
+                                              text="Reset equipment status to Operational"
+                                              selected="true"
+                                              wrapText="true"
+                                              styleClass="detail-value"/>
+
+                                    <!-- Maintenance Log Notes -->
+                                    <VBox spacing="3.0">
+                                        <Label text="MAINTENANCE NOTES *" styleClass="detail-label"/>
+                                        <TextArea fx:id="maintNotesArea"
+                                                  promptText="Describe inspection, parts replaced, calibration, or service work completed..."
+                                                  prefRowCount="4"
+                                                  wrapText="true"
+                                                  styleClass="input-field"/>
+                                        <Label fx:id="maintNotesErrorLabel"
+                                               text=""
+                                               managed="false"
+                                               visible="false"
+                                               wrapText="true"
+                                               styleClass="validation-message"
+                                               style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                                    </VBox>
+
+                                    <!-- Maintenance Form-Level Validation Message -->
+                                    <Label fx:id="maintValidationLabel"
+                                           text=""
+                                           managed="false"
+                                           visible="false"
+                                           wrapText="true"
+                                           styleClass="validation-message"/>
+
+                                    <!-- Maintenance Actions -->
+                                    <HBox spacing="10.0" style="-fx-padding: 4 0 0 0;">
+                                        <Button fx:id="clearMaintFormButton"
+                                                text="Clear"
+                                                onAction="#handleClearMaintenanceForm"
+                                                minWidth="-Infinity"
+                                                styleClass="secondary-button"/>
+
+                                        <Button fx:id="logMaintenanceButton"
+                                                text="Log Maintenance"
+                                                onAction="#handleLogMaintenance"
+                                                HBox.hgrow="ALWAYS"
+                                                maxWidth="Infinity"
+                                                styleClass="success-button"/>
+                                    </HBox>
+                                </VBox>
+                            </ScrollPane>
+                        </content>
+                    </Tab>
+                </tabs>
+            </TabPane>
+        </VBox>
+
+    </SplitPane>
+</VBox>

@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.gym.app.controllers.DashboardController"
+      spacing="16.0">
+
+    <!-- Owner Welcome Header Bar & Manual Refresh -->
+    <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="card">
+        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+            <Label fx:id="welcomeTitleLabel"
+                   text="Welcome back, Gym Owner"
+                   styleClass="card-title"
+                   style="-fx-font-size: 17px;"/>
+            <Label text="Review active operational alerts across memberships, outstanding fees, and gym equipment."
+                   wrapText="true"
+                   styleClass="card-subtitle"/>
+        </VBox>
+
+        <VBox alignment="CENTER_RIGHT" spacing="2.0" minWidth="-Infinity">
+            <Label text="LAST UPDATED" styleClass="detail-label"/>
+            <Label fx:id="lastUpdatedLabel" text="-" styleClass="detail-value"/>
+        </VBox>
+
+        <Button fx:id="refreshButton"
+                text="Refresh"
+                minWidth="-Infinity"
+                onAction="#handleRefresh"
+                styleClass="action-primary-button"/>
+    </HBox>
+
+    <!-- Non-Blocking Feedback Banner -->
+    <Label fx:id="feedbackBanner"
+           text=""
+           managed="false"
+           visible="false"
+           maxWidth="Infinity"
+           wrapText="true"/>
+
+    <!-- Interactive Alert Summary Cards + All Alerts Reset Toggle -->
+    <HBox spacing="14.0">
+        <!-- Expiring Memberships  -->
+        <VBox fx:id="membershipCard"
+              spacing="6.0"
+              HBox.hgrow="ALWAYS"
+              maxWidth="Infinity"
+              onMouseClicked="#handleFilterMembershipExpiry"
+              styleClass="card, alert-summary-card">
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Label text="EXPIRING MEMBERSHIPS" styleClass="detail-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Memberships" styleClass="badge-neutral"/>
+            </HBox>
+            <Label fx:id="membershipCountLabel" text="0" styleClass="alert-card-count"/>
+            <Label fx:id="membershipMetaLabel" text="0 overdue · 0 warning" styleClass="alert-card-meta"/>
+        </VBox>
+
+        <!-- Outstanding Fees -->
+        <VBox fx:id="feeCard"
+              spacing="6.0"
+              HBox.hgrow="ALWAYS"
+              maxWidth="Infinity"
+              onMouseClicked="#handleFilterOutstandingFee"
+              styleClass="card, alert-summary-card">
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Label text="OUTSTANDING FEES" styleClass="detail-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Payments" styleClass="badge-neutral"/>
+            </HBox>
+            <Label fx:id="feeCountLabel" text="0" styleClass="alert-card-count"/>
+            <Label fx:id="feeMetaLabel" text="0 overdue · 0 warning" styleClass="alert-card-meta"/>
+        </VBox>
+
+        <!-- Equipment Requiring Maintenance -->
+        <VBox fx:id="equipmentCard"
+              spacing="6.0"
+              HBox.hgrow="ALWAYS"
+              maxWidth="Infinity"
+              onMouseClicked="#handleFilterEquipmentMaintenance"
+              styleClass="card, alert-summary-card">
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Label text="EQUIPMENT MAINTENANCE" styleClass="detail-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Equipment" styleClass="badge-neutral"/>
+            </HBox>
+            <Label fx:id="equipmentCountLabel" text="0" styleClass="alert-card-count"/>
+            <Label fx:id="equipmentMetaLabel" text="0 overdue · 0 warning" styleClass="alert-card-meta"/>
+        </VBox>
+
+        <!-- All Alerts Reset Toggle Card -->
+        <VBox fx:id="allAlertsCard"
+              spacing="6.0"
+              minWidth="175.0"
+              prefWidth="195.0"
+              onMouseClicked="#handleShowAllAlerts"
+              styleClass="card, alert-summary-card, alert-summary-card-active">
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Label text="ALL ALERTS" styleClass="detail-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="All" styleClass="badge-neutral"/>
+            </HBox>
+            <Label fx:id="totalAlertsCountLabel" text="0" styleClass="alert-card-count"/>
+            <Label fx:id="allAlertsMetaLabel" text="0 overdue · 0 warning" styleClass="alert-card-meta"/>
+        </VBox>
+    </HBox>
+
+    <!-- Notifications & Actionable Alerts Feed -->
+    <VBox spacing="12.0" VBox.vgrow="ALWAYS" styleClass="card">
+        <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <Label text="Notifications &amp; Actionable Alerts" styleClass="card-title"/>
+            <Label fx:id="activeCategoryBadge" text="All Alerts" styleClass="mode-pill"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="alertFeedCountLabel"
+                   text="Showing 0 of 0 alerts"
+                   styleClass="card-subtitle"/>
+        </HBox>
+
+        <!-- Search & Severity Filter Bar -->
+        <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <TextField fx:id="searchField"
+                       promptText="Search by Alert ID, Target ID, title, or details..."
+                       HBox.hgrow="ALWAYS"
+                       styleClass="search-field"/>
+
+            <ComboBox fx:id="severityFilterComboBox"
+                      prefWidth="165.0"
+                      minWidth="150.0"
+                      promptText="Filter by Severity"
+                      styleClass="form-combo"/>
+
+            <Button fx:id="allAlertsToggleButton"
+                    text="All Alerts"
+                    minWidth="-Infinity"
+                    onAction="#handleShowAllAlerts"
+                    styleClass="secondary-button"/>
+
+            <Button text="Reset"
+                    minWidth="-Infinity"
+                    onAction="#handleResetFilters"
+                    styleClass="secondary-button"/>
+        </HBox>
+
+        <!-- Actionable Alerts TableView -->
+        <TableView fx:id="alertsTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="alertIdColumn" text="Alert ID"
+                             minWidth="92.0" prefWidth="100.0"/>
+                <TableColumn fx:id="categoryColumn" text="Category"
+                             minWidth="160.0" prefWidth="175.0"/>
+                <TableColumn fx:id="targetIdColumn" text="Target ID"
+                             minWidth="95.0" prefWidth="105.0"/>
+                <TableColumn fx:id="titleColumn" text="Alert Title"
+                             minWidth="190.0" prefWidth="220.0"/>
+                <TableColumn fx:id="detailColumn" text="Details"
+                             minWidth="240.0" prefWidth="310.0"/>
+                <TableColumn fx:id="dueDateColumn" text="Due Date"
+                             minWidth="105.0" prefWidth="115.0"/>
+                <TableColumn fx:id="severityColumn" text="Severity"
+                             minWidth="105.0" prefWidth="115.0"/>
+                <TableColumn fx:id="actionColumn" text="Action"
+                             minWidth="135.0" prefWidth="145.0"
+                             sortable="false"/>
+            </columns>
+            <placeholder>
+                <Label text="No active alerts match the current category, severity, or search filter."
+                       styleClass="card-subtitle"/>
+            </placeholder>
+        </TableView>
+    </VBox>
+
+</VBox>
