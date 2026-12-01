@@ -1,6 +1,6 @@
 package com.gym.app.domain;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Objects;
 
 public record Member(
@@ -8,13 +8,14 @@ public record Member(
         String fullName,
         String phone,
         String email,
-        LocalDate joinedAt) {
+        LocalDateTime joinedAt) {
 
     public Member {
         if (memberId <= 0) {
             throw new IllegalArgumentException("Member ID must be positive.");
         }
         fullName = requireText(fullName, "Full name");
+        phone = requireText(phone, "Phone");
         joinedAt = Objects.requireNonNull(joinedAt, "Join date must not be null.");
     }
 
