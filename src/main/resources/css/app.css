@@ -648,3 +648,64 @@
 .date-picker-popup>.month-year-pane>.spinner>.label {
     -fx-text-fill: #172033;
 }
+
+.tab-pane .tab-header-background {
+    -fx-background-color: transparent;
+}
+
+.tab-pane .tab {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d0d5dd;
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+    -fx-background-insets: 0 6px 0 0;
+    -fx-border-insets: 0 6px 0 0;
+    -fx-padding: 6px 18px 6px 12px;
+    -fx-cursor: hand;
+}
+
+.tab-pane .tab:selected {
+    -fx-background-color: #2563eb;
+    -fx-border-color: #2563eb;
+}
+
+.tab-pane .tab:selected .tab-label {
+    -fx-text-fill: #ffffff;
+}
+
+.tab-pane:focused>.tab-header-area>.headers-region>.tab:selected .focus-indicator {
+    -fx-border-color: transparent;
+}
+
+.alert-summary-card {
+    -fx-cursor: hand;
+    -fx-border-color: #e8ebf1;
+    -fx-border-width: 1.5px;
+}
+
+.alert-summary-card:hover {
+    -fx-background-color: #f8fafc;
+    -fx-border-color: #93c5fd;
+}
+
+.alert-summary-card-active {
+    -fx-background-color: #eff6ff;
+    -fx-border-color: #2563eb;
+    -fx-border-width: 1.5px;
+}
+
+.alert-card-count {
+    -fx-text-fill: #172033;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.alert-card-meta {
+    -fx-text-fill: #667085;
+    -fx-font-size: 12px;
+}
+
+.compact-action-button {
+    -fx-padding: 5px 11px;
+    -fx-font-size: 12px;
+}

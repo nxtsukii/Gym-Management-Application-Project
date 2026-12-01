@@ -385,6 +385,8 @@ public class MainLayoutController {
                 checkInController.setSharedData(members, checkInRecords);
             } else if (controller instanceof PaymentManagementController paymentController) {
                 paymentController.setSharedData(fees, paymentRecords);
+            } else if (controller instanceof DashboardController dashboardController) {
+                dashboardController.setMainLayoutController(this);
             }
 
             contentArea.getChildren().setAll(view);
