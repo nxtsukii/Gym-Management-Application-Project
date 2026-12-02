@@ -12,6 +12,12 @@ public record Membership(
         BigDecimal fee,
         boolean enabled) {
 
+    public enum Status {
+        ACTIVE,
+        EXPIRED,
+        INACTIVE
+    }
+
     public Membership {
         if (membershipId <= 0) {
             throw new IllegalArgumentException("Membership ID must be positive.");
@@ -33,6 +39,26 @@ public record Membership(
     public boolean isActiveOn(LocalDate date) {
         Objects.requireNonNull(date, "Date must not be null.");
         return enabled && !date.isBefore(startDate) && !date.isAfter(endDate);
+    }
+
+    public Status statusOn(LocalDate date) {
+        Objects.requireNonNull(date, "Date must not be null.");
+        if (!enabled || date.isBefore(startDate)) {
+            return Status.INACTIVE;
+        }
+        if (date.isAfter(endDate)) {
+            return Status.EXPIRED;
+        }
+        return Status.ACTIVE;
+    }
+
+    public boolean overlaps(Membership other) {
+        Objects.requireNonNull(other, "Other membership must not be null.");
+        if (memberId != other.memberId()) {
+            return false;
+        }
+        return !endDate.isBefore(other.startDate())
+                && !other.endDate().isBefore(startDate);
     }
 
 }
