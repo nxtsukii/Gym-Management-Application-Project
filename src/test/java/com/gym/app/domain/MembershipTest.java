@@ -1,6 +1,7 @@
 package com.gym.app.domain;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -43,6 +44,16 @@ class MembershipTest {
                 START_DATE,
                 BigDecimal.ZERO,
                 true));
+    }
+
+    @Test
+    void reportsDerivedMembershipStatus() {
+        Membership membership = membership(true);
+
+        assertEquals(Membership.Status.ACTIVE, membership.statusOn(START_DATE));
+        assertEquals(Membership.Status.EXPIRED, membership.statusOn(END_DATE.plusDays(1)));
+        assertEquals(Membership.Status.INACTIVE, membership.statusOn(START_DATE.minusDays(1)));
+        assertEquals(Membership.Status.INACTIVE, membership(false).statusOn(START_DATE));
     }
 
     private static Membership membership(boolean enabled) {
