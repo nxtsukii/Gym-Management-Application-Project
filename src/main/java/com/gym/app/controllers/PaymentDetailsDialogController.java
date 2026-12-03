@@ -11,101 +11,44 @@ import com.gym.app.models.PaymentRecord;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 public class PaymentDetailsDialogController {
 
     private static final NumberFormat VND_FORMATTER =
             NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-
-    @FXML
-    private Label overviewPaymentIdLabel;
-
-    @FXML
-    private Label overviewPaymentStatusLabel;
 
     @FXML
     private Label paymentIdLabel;
 
     @FXML
-    private Label feeIdLabel;
+    private Label membershipIdLabel;
 
     @FXML
     private Label memberNameLabel;
 
     @FXML
-    private Label memberIdLabel;
-
-    @FXML
     private Label amountLabel;
 
     @FXML
-    private Label paymentMethodLabel;
-
-    @FXML
-    private Label paymentDateLabel;
-
-    @FXML
-    private Label recordedByLabel;
-
-    @FXML
-    private Label recordingStaffIdLabel;
-
-    @FXML
-    private Label paymentStatusLabel;
-
-    @FXML
-    private VBox voidInformationSection;
-
-    @FXML
-    private Label voidReasonLabel;
-
-    @FXML
-    private Label voidDateLabel;
-
-    @FXML
-    private Label voidingStaffNameLabel;
-
-    @FXML
-    private Label voidingStaffIdLabel;
+    private Label paidAtLabel;
 
     @FXML
     private Button closeButton;
 
-    public void setPayment(PaymentRecord payment) {
-        Objects.requireNonNull(payment, "Payment record must not be null.");
-
-        String status = payment.status().getDisplayName();
-        String statusStyle = paymentStatusStyle(payment.status());
-        overviewPaymentIdLabel.setText(payment.paymentId());
-        overviewPaymentStatusLabel.setText(status);
-        overviewPaymentStatusLabel.getStyleClass().setAll(statusStyle);
-
-        paymentIdLabel.setText(payment.paymentId());
-        feeIdLabel.setText(payment.feeId());
-        memberNameLabel.setText(displayOrDash(payment.memberName()));
-        memberIdLabel.setText(displayOrDash(payment.memberId()));
-        amountLabel.setText(formatVnd(payment.amount()));
-        paymentMethodLabel.setText(payment.paymentMethod().getDisplayName());
-        paymentDateLabel.setText(DATE_FORMATTER.format(payment.paymentDate()));
-        recordedByLabel.setText(payment.recordingStaffName());
-        recordingStaffIdLabel.setText(payment.recordingStaffId());
-        paymentStatusLabel.setText(status);
-        paymentStatusLabel.getStyleClass().setAll(statusStyle);
-
-        boolean isVoided = payment.status() == PaymentRecord.Status.VOIDED;
-        voidInformationSection.setManaged(isVoided);
-        voidInformationSection.setVisible(isVoided);
-        if (isVoided) {
-            voidReasonLabel.setText(payment.voidReason());
-            voidDateLabel.setText(DATE_TIME_FORMATTER.format(payment.voidDate()));
-            voidingStaffNameLabel.setText(payment.voidingStaffName());
-            voidingStaffIdLabel.setText(payment.voidingStaffId());
+    public void setPayment(PaymentRecord payment, String memberName) {
+        Objects.requireNonNull(payment, "Payment must not be null.");
+        if (memberName == null || memberName.isBlank()) {
+            throw new IllegalArgumentException("Member name must not be null or blank.");
         }
+
+        paymentIdLabel.setText(Integer.toString(payment.paymentId()));
+        membershipIdLabel.setText(Integer.toString(payment.membershipId()));
+        memberNameLabel.setText(memberName);
+        amountLabel.setText(formatVnd(payment.amount()));
+        paidAtLabel.setText(DATE_TIME_FORMATTER.format(payment.paidAt()));
     }
 
     @FXML
@@ -114,18 +57,7 @@ public class PaymentDetailsDialogController {
         stage.close();
     }
 
-    private static String paymentStatusStyle(PaymentRecord.Status status) {
-        return switch (status) {
-            case COMPLETED -> "badge-active";
-            case VOIDED -> "badge-inactive";
-        };
-    }
-
     private static String formatVnd(BigDecimal amount) {
         return VND_FORMATTER.format(amount) + " VND";
-    }
-
-    private static String displayOrDash(String value) {
-        return value == null || value.isBlank() ? "-" : value;
     }
 }

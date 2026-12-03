@@ -63,12 +63,8 @@
                                  minWidth="115.0" prefWidth="130.0"/>
                     <TableColumn fx:id="emailColumn" text="Email"
                                  minWidth="190.0" prefWidth="220.0"/>
-                    <TableColumn fx:id="typeColumn" text="Type"
-                                 minWidth="120.0" prefWidth="130.0"/>
-                    <TableColumn fx:id="statusColumn" text="Status"
-                                 minWidth="120.0" prefWidth="130.0"/>
-                    <TableColumn fx:id="expiryColumn" text="Expiry Date"
-                                 minWidth="115.0" prefWidth="130.0"/>
+                    <TableColumn fx:id="joinedAtColumn" text="Joined At"
+                                 minWidth="150.0" prefWidth="170.0"/>
                 </columns>
                 <placeholder>
                     <Label text="No matching members found." styleClass="card-subtitle"/>
@@ -80,7 +76,7 @@
             <Label text="Member Details" styleClass="card-title"/>
 
             <Label fx:id="emptyDetailsLabel"
-                   text="Select a member from the table to view their details, edit information, or delete."
+                   text="Select a member from the table to view details or edit information."
                    wrapText="true"
                    styleClass="card-subtitle"/>
 
@@ -106,18 +102,8 @@
                 </VBox>
 
                 <VBox spacing="2.0">
-                    <Label text="MEMBERSHIP TYPE" styleClass="detail-label"/>
-                    <Label fx:id="detailTypeLabel" text="-" styleClass="detail-value"/>
-                </VBox>
-
-                <VBox spacing="4.0">
-                    <Label text="MEMBERSHIP STATUS" styleClass="detail-label"/>
-                    <Label fx:id="detailStatusBadge" text="-" styleClass="badge-neutral"/>
-                </VBox>
-
-                <VBox spacing="2.0">
-                    <Label text="EXPIRY DATE" styleClass="detail-label"/>
-                    <Label fx:id="detailExpiryLabel" text="-" styleClass="detail-value"/>
+                    <Label text="JOINED AT" styleClass="detail-label"/>
+                    <Label fx:id="detailJoinedAtLabel" text="-" styleClass="detail-value"/>
                 </VBox>
             </VBox>
 
@@ -132,13 +118,6 @@
                         maxWidth="Infinity"
                         styleClass="secondary-button"/>
 
-                <Button fx:id="deleteButton"
-                        text="Delete"
-                        onAction="#handleDeleteMember"
-                        disable="true"
-                        HBox.hgrow="ALWAYS"
-                        maxWidth="Infinity"
-                        styleClass="danger-button"/>
             </HBox>
         </VBox>
     </HBox>

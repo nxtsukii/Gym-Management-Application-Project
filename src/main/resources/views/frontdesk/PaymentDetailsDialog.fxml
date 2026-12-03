@@ -3,141 +3,63 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<ScrollPane xmlns="http://javafx.com/javafx/21"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.gym.app.controllers.PaymentDetailsDialogController"
-            fitToWidth="true"
-            hbarPolicy="NEVER"
-            vbarPolicy="AS_NEEDED"
-            prefViewportWidth="760.0"
-            prefViewportHeight="640.0"
-            style="-fx-background-color: transparent; -fx-background: transparent;">
-    <content>
-        <VBox spacing="14.0"
-              prefWidth="760.0"
-              style="-fx-background-color: #ffffff; -fx-font-family: 'Segoe UI', 'Arial', sans-serif;">
-            <padding>
-                <Insets top="24.0" right="26.0" bottom="22.0" left="26.0"/>
-            </padding>
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.gym.app.controllers.PaymentDetailsDialogController"
+      prefWidth="560.0"
+      spacing="14.0"
+      style="-fx-background-color: #ffffff; -fx-font-family: 'Segoe UI', 'Arial', sans-serif;">
+    <padding>
+        <Insets top="24.0" right="26.0" bottom="22.0" left="26.0"/>
+    </padding>
 
-            <VBox spacing="3.0">
-                <Label text="Payment Details" styleClass="page-title"/>
-                <Label text="Read-only payment and transaction information."
-                       styleClass="page-subtitle"/>
-            </VBox>
+    <VBox spacing="3.0">
+        <Label text="Payment Receipt" styleClass="page-title"/>
+        <Label text="Read-only receipt for the membership payment."
+               styleClass="page-subtitle"/>
+    </VBox>
 
-            <VBox spacing="10.0" styleClass="card">
-                <Label text="Payment Overview" styleClass="card-title"/>
-                <HBox alignment="CENTER_LEFT" spacing="12.0">
-                    <VBox spacing="3.0">
-                        <Label text="PAYMENT ID" styleClass="detail-label"/>
-                        <Label fx:id="overviewPaymentIdLabel" text="-" styleClass="detail-value"/>
-                    </VBox>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="overviewPaymentStatusLabel"
-                           text="-"
-                           styleClass="badge-neutral"/>
-                </HBox>
-            </VBox>
+    <VBox spacing="10.0" styleClass="card">
+        <Label text="Payment Information" styleClass="card-title"/>
+        <GridPane hgap="14.0" vgap="10.0">
+            <columnConstraints>
+                <ColumnConstraints minWidth="125.0" prefWidth="125.0"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
 
-            <VBox spacing="10.0" styleClass="card">
-                <Label text="Payment Information" styleClass="card-title"/>
-                <GridPane hgap="14.0" vgap="10.0">
-                    <columnConstraints>
-                        <ColumnConstraints minWidth="125.0" prefWidth="125.0"/>
-                        <ColumnConstraints hgrow="ALWAYS"/>
-                        <ColumnConstraints minWidth="135.0" prefWidth="135.0"/>
-                        <ColumnConstraints hgrow="ALWAYS"/>
-                    </columnConstraints>
+            <Label text="Payment ID" styleClass="detail-label" GridPane.rowIndex="0"/>
+            <Label fx:id="paymentIdLabel" text="-" styleClass="detail-value"
+                   GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
-                    <Label text="Payment ID" styleClass="detail-label" GridPane.rowIndex="0"/>
-                    <Label fx:id="paymentIdLabel" text="-" styleClass="detail-value"
-                           GridPane.rowIndex="0" GridPane.columnIndex="1"/>
-                    <Label text="Fee ID" styleClass="detail-label"
-                           GridPane.rowIndex="0" GridPane.columnIndex="2"/>
-                    <Label fx:id="feeIdLabel" text="-" styleClass="detail-value"
-                           GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+            <Label text="Membership ID" styleClass="detail-label" GridPane.rowIndex="1"/>
+            <Label fx:id="membershipIdLabel" text="-" styleClass="detail-value"
+                   GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-                    <Label text="Member Name" styleClass="detail-label" GridPane.rowIndex="1"/>
-                    <Label fx:id="memberNameLabel" text="-" wrapText="true" styleClass="detail-value"
-                           GridPane.rowIndex="1" GridPane.columnIndex="1"/>
-                    <Label text="Member ID" styleClass="detail-label"
-                           GridPane.rowIndex="1" GridPane.columnIndex="2"/>
-                    <Label fx:id="memberIdLabel" text="-" styleClass="detail-value"
-                           GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+            <Label text="Member Name" styleClass="detail-label" GridPane.rowIndex="2"/>
+            <Label fx:id="memberNameLabel" text="-" wrapText="true" styleClass="detail-value"
+                   GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-                    <Label text="Amount" styleClass="detail-label" GridPane.rowIndex="2"/>
-                    <Label fx:id="amountLabel" text="-" styleClass="detail-value"
-                           GridPane.rowIndex="2" GridPane.columnIndex="1"/>
-                    <Label text="Payment Method" styleClass="detail-label"
-                           GridPane.rowIndex="2" GridPane.columnIndex="2"/>
-                    <Label fx:id="paymentMethodLabel" text="-" wrapText="true" styleClass="detail-value"
-                           GridPane.rowIndex="2" GridPane.columnIndex="3"/>
+            <Label text="Amount" styleClass="detail-label" GridPane.rowIndex="3"/>
+            <Label fx:id="amountLabel" text="-" styleClass="detail-value"
+                   GridPane.rowIndex="3" GridPane.columnIndex="1"/>
 
-                    <Label text="Payment Date" styleClass="detail-label" GridPane.rowIndex="3"/>
-                    <Label fx:id="paymentDateLabel" text="-" styleClass="detail-value"
-                           GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                    <Label text="Payment Status" styleClass="detail-label"
-                           GridPane.rowIndex="3" GridPane.columnIndex="2"/>
-                    <Label fx:id="paymentStatusLabel" text="-" styleClass="badge-neutral"
-                           GridPane.rowIndex="3" GridPane.columnIndex="3"/>
+            <Label text="Paid At" styleClass="detail-label" GridPane.rowIndex="4"/>
+            <Label fx:id="paidAtLabel" text="-" styleClass="detail-value"
+                   GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+        </GridPane>
+    </VBox>
 
-                    <Label text="Recorded By" styleClass="detail-label" GridPane.rowIndex="4"/>
-                    <Label fx:id="recordedByLabel" text="-" wrapText="true" styleClass="detail-value"
-                           GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-                    <Label text="Recorded By User ID" styleClass="detail-label"
-                           GridPane.rowIndex="4" GridPane.columnIndex="2"/>
-                    <Label fx:id="recordingStaffIdLabel" text="-" styleClass="detail-value"
-                           GridPane.rowIndex="4" GridPane.columnIndex="3"/>
-                </GridPane>
-            </VBox>
-
-            <VBox fx:id="voidInformationSection"
-                  managed="false"
-                  visible="false"
-                  spacing="10.0"
-                  styleClass="card">
-                <Label text="Void Information" styleClass="card-title"/>
-                <GridPane hgap="14.0" vgap="10.0">
-                    <columnConstraints>
-                        <ColumnConstraints minWidth="125.0" prefWidth="125.0"/>
-                        <ColumnConstraints hgrow="ALWAYS"/>
-                        <ColumnConstraints minWidth="135.0" prefWidth="135.0"/>
-                        <ColumnConstraints hgrow="ALWAYS"/>
-                    </columnConstraints>
-
-                    <Label text="Void Reason" styleClass="detail-label" GridPane.rowIndex="0"/>
-                    <Label fx:id="voidReasonLabel" text="-" wrapText="true" styleClass="detail-value"
-                           GridPane.rowIndex="0" GridPane.columnIndex="1" GridPane.columnSpan="3"/>
-
-                    <Label text="Voided Date" styleClass="detail-label" GridPane.rowIndex="1"/>
-                    <Label fx:id="voidDateLabel" text="-" styleClass="detail-value"
-                           GridPane.rowIndex="1" GridPane.columnIndex="1"/>
-                    <Label text="Voided By" styleClass="detail-label"
-                           GridPane.rowIndex="1" GridPane.columnIndex="2"/>
-                    <Label fx:id="voidingStaffNameLabel" text="-" wrapText="true" styleClass="detail-value"
-                           GridPane.rowIndex="1" GridPane.columnIndex="3"/>
-
-                    <Label text="Voided By User ID" styleClass="detail-label" GridPane.rowIndex="2"/>
-                    <Label fx:id="voidingStaffIdLabel" text="-" styleClass="detail-value"
-                           GridPane.rowIndex="2" GridPane.columnIndex="1"/>
-                </GridPane>
-            </VBox>
-
-            <HBox alignment="CENTER_RIGHT" spacing="10.0">
-                <Region HBox.hgrow="ALWAYS"/>
-                <Button fx:id="closeButton"
-                        text="Close"
-                        onAction="#handleClose"
-                        styleClass="secondary-button"/>
-            </HBox>
-        </VBox>
-    </content>
-</ScrollPane>
+    <HBox alignment="CENTER_RIGHT" spacing="10.0">
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="closeButton"
+                text="Close"
+                onAction="#handleClose"
+                styleClass="secondary-button"/>
+    </HBox>
+</VBox>

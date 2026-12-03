@@ -1,85 +1,58 @@
 package com.gym.app.models;
 
-import javafx.beans.property.SimpleStringProperty;
-import javafx.beans.property.StringProperty;
+import javafx.beans.property.IntegerProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleObjectProperty;
+
+import java.time.LocalDateTime;
+import java.util.Objects;
 
 public class CheckInRecord {
 
-    private final StringProperty memberId = new SimpleStringProperty();
-    private final StringProperty memberName = new SimpleStringProperty();
-    private final StringProperty membershipType = new SimpleStringProperty();
-    private final StringProperty checkInTime = new SimpleStringProperty();
-    private final StringProperty status = new SimpleStringProperty();
+    private final IntegerProperty attendanceId = new SimpleIntegerProperty();
+    private final IntegerProperty membershipId = new SimpleIntegerProperty();
+    private final ObjectProperty<LocalDateTime> checkinAt = new SimpleObjectProperty<>();
 
-    public CheckInRecord(String memberId,
-                         String memberName,
-                         String membershipType,
-                         String checkInTime,
-                         String status) {
-        this.memberId.set(memberId);
-        this.memberName.set(memberName);
-        this.membershipType.set(membershipType);
-        this.checkInTime.set(checkInTime);
-        this.status.set(status);
+    public CheckInRecord(int attendanceId, int membershipId, LocalDateTime checkinAt) {
+        this.attendanceId.set(attendanceId);
+        this.membershipId.set(membershipId);
+        this.checkinAt.set(Objects.requireNonNull(checkinAt, "Check-in time must not be null."));
     }
 
-    public String getMemberId() {
-        return memberId.get();
+    public int getAttendanceId() {
+        return attendanceId.get();
     }
 
-    public void setMemberId(String memberId) {
-        this.memberId.set(memberId);
+    public void setAttendanceId(int attendanceId) {
+        this.attendanceId.set(attendanceId);
     }
 
-    public StringProperty memberIdProperty() {
-        return memberId;
+    public IntegerProperty attendanceIdProperty() {
+        return attendanceId;
     }
 
-    public String getMemberName() {
-        return memberName.get();
+    public int getMembershipId() {
+        return membershipId.get();
     }
 
-    public void setMemberName(String memberName) {
-        this.memberName.set(memberName);
+    public void setMembershipId(int membershipId) {
+        this.membershipId.set(membershipId);
     }
 
-    public StringProperty memberNameProperty() {
-        return memberName;
+    public IntegerProperty membershipIdProperty() {
+        return membershipId;
     }
 
-    public String getMembershipType() {
-        return membershipType.get();
+    public LocalDateTime getCheckinAt() {
+        return checkinAt.get();
     }
 
-    public void setMembershipType(String membershipType) {
-        this.membershipType.set(membershipType);
+    public void setCheckinAt(LocalDateTime checkinAt) {
+        this.checkinAt.set(Objects.requireNonNull(checkinAt, "Check-in time must not be null."));
     }
 
-    public StringProperty membershipTypeProperty() {
-        return membershipType;
-    }
-
-    public String getCheckInTime() {
-        return checkInTime.get();
-    }
-
-    public void setCheckInTime(String checkInTime) {
-        this.checkInTime.set(checkInTime);
-    }
-
-    public StringProperty checkInTimeProperty() {
-        return checkInTime;
-    }
-
-    public String getStatus() {
-        return status.get();
-    }
-
-    public void setStatus(String status) {
-        this.status.set(status);
-    }
-
-    public StringProperty statusProperty() {
-        return status;
+    public ObjectProperty<LocalDateTime> checkinAtProperty() {
+        return checkinAt;
     }
 }

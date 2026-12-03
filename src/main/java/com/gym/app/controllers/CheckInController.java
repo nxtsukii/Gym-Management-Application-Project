@@ -1,12 +1,18 @@
 package com.gym.app.controllers;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Objects;
 
 import com.gym.app.models.CheckInRecord;
 import com.gym.app.models.Member;
+import com.gym.app.models.Membership;
 
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -20,9 +26,9 @@ import javafx.scene.layout.VBox;
 
 public class CheckInController {
 
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
     @FXML
     private TextField searchField;
@@ -46,13 +52,16 @@ public class CheckInController {
     private Label infoPhoneLabel;
 
     @FXML
-    private Label infoTypeLabel;
+    private Label infoMembershipIdLabel;
 
     @FXML
     private Label infoStatusBadge;
 
     @FXML
-    private Label infoExpiryLabel;
+    private Label infoStartDateLabel;
+
+    @FXML
+    private Label infoEndDateLabel;
 
     @FXML
     private Button checkInButton;
@@ -64,23 +73,22 @@ public class CheckInController {
     private TableView<CheckInRecord> historyTable;
 
     @FXML
-    private TableColumn<CheckInRecord, String> historyIdColumn;
+    private TableColumn<CheckInRecord, Integer> historyAttendanceIdColumn;
 
     @FXML
-    private TableColumn<CheckInRecord, String> historyNameColumn;
+    private TableColumn<CheckInRecord, Integer> historyMembershipIdColumn;
 
     @FXML
-    private TableColumn<CheckInRecord, String> historyTypeColumn;
+    private TableColumn<CheckInRecord, String> historyMemberNameColumn;
 
     @FXML
-    private TableColumn<CheckInRecord, String> historyTimeColumn;
-
-    @FXML
-    private TableColumn<CheckInRecord, String> historyStatusColumn;
+    private TableColumn<CheckInRecord, LocalDateTime> historyTimeColumn;
 
     private ObservableList<Member> members = FXCollections.observableArrayList();
+    private ObservableList<Membership> memberships = FXCollections.observableArrayList();
     private ObservableList<CheckInRecord> checkInRecords = FXCollections.observableArrayList();
     private Member currentMember;
+    private Membership selectedMembership;
 
     @FXML
     public void initialize() {
@@ -89,36 +97,31 @@ public class CheckInController {
     }
 
     public void setSharedData(ObservableList<Member> sharedMembers,
+                              ObservableList<Membership> sharedMemberships,
                               ObservableList<CheckInRecord> sharedCheckInRecords) {
-        this.members = sharedMembers != null ? sharedMembers : FXCollections.observableArrayList();
-        this.checkInRecords = sharedCheckInRecords != null
-                ? sharedCheckInRecords
-                : FXCollections.observableArrayList();
+        members = Objects.requireNonNull(sharedMembers, "Shared member data must not be null.");
+        memberships = Objects.requireNonNull(sharedMemberships, "Shared membership data must not be null.");
+        checkInRecords = Objects.requireNonNull(sharedCheckInRecords, "Shared attendance data must not be null.");
         bindHistoryTable();
     }
 
     private void setupHistoryTable() {
-        historyIdColumn.setCellValueFactory(cellData -> cellData.getValue().memberIdProperty());
-        historyNameColumn.setCellValueFactory(cellData -> cellData.getValue().memberNameProperty());
-        historyTypeColumn.setCellValueFactory(cellData -> cellData.getValue().membershipTypeProperty());
-        historyTimeColumn.setCellValueFactory(cellData -> cellData.getValue().checkInTimeProperty());
-        historyStatusColumn.setCellValueFactory(cellData -> cellData.getValue().statusProperty());
-
-        historyStatusColumn.setCellFactory(col -> new TableCell<>() {
-            private final Label badge = new Label();
+        historyAttendanceIdColumn.setCellValueFactory(cellData ->
+                cellData.getValue().attendanceIdProperty().asObject());
+        historyMembershipIdColumn.setCellValueFactory(cellData ->
+                cellData.getValue().membershipIdProperty().asObject());
+        historyMemberNameColumn.setCellValueFactory(cellData ->
+                resolveMemberNameProperty(cellData.getValue()));
+        historyTimeColumn.setCellValueFactory(cellData ->
+                new ReadOnlyObjectWrapper<>(cellData.getValue().getCheckinAt()));
+        historyTimeColumn.setCellFactory(column -> new TableCell<>() {
 
             @Override
-            protected void updateItem(String status, boolean empty) {
-                super.updateItem(status, empty);
-                if (empty || status == null) {
-                    setGraphic(null);
-                    setText(null);
-                    return;
-                }
-                badge.setText(status);
-                badge.getStyleClass().setAll("badge-active");
-                setGraphic(badge);
-                setText(null);
+            protected void updateItem(LocalDateTime checkinAt, boolean empty) {
+                super.updateItem(checkinAt, empty);
+                setText(empty || checkinAt == null
+                        ? null
+                        : DATE_TIME_FORMATTER.format(checkinAt));
             }
         });
     }
@@ -134,7 +137,7 @@ public class CheckInController {
 
         if (memberIdQuery.isEmpty()) {
             clearMemberDisplay();
-            showBanner("Enter a Member ID to search (for example, MEM-1001).", "banner-warning");
+            showBanner("Enter a numeric Member ID to search (for example, 1001).", "banner-warning");
             return;
         }
 
@@ -147,7 +150,7 @@ public class CheckInController {
 
         currentMember = found;
         displayMemberDetails(found);
-        validateMembershipForCheckIn(found);
+        validateMembershipForCheckIn(found, LocalDate.now());
     }
 
     @FXML
@@ -159,37 +162,39 @@ public class CheckInController {
 
     @FXML
     private void handleRecordCheckIn() {
-        if (!isEligibleForCheckIn(currentMember)) {
-            showBanner("Check-in is only allowed for members with an Active membership.", "banner-warning");
-            checkInButton.setDisable(true);
+        LocalDateTime checkinAt = LocalDateTime.now();
+        if (!validateMembershipForCheckIn(currentMember, checkinAt.toLocalDate())) {
             return;
         }
 
-        String timestamp = LocalDateTime.now().format(DATE_TIME_FORMATTER);
         CheckInRecord record = new CheckInRecord(
-                currentMember.getMemberId(),
-                currentMember.getFullName(),
-                currentMember.getMembershipType(),
-                timestamp,
-                "Checked In"
-        );
+                generateNextAttendanceId(),
+                selectedMembership.getMembershipId(),
+                checkinAt);
 
         checkInRecords.add(0, record);
         historyTable.getSelectionModel().select(record);
         historyTable.scrollTo(0);
+        historyTable.refresh();
         updateHistoryCount();
-
+        checkInButton.setDisable(true);
         showBanner(
                 "Check-in recorded for " + currentMember.getFullName()
-                        + " (" + currentMember.getMemberId() + ") at " + timestamp + ".",
+                        + " (" + currentMember.getMemberId() + ") at "
+                        + DATE_TIME_FORMATTER.format(checkinAt) + ".",
                 "banner-success"
         );
     }
 
     private Member findMemberById(String memberId) {
+        int numericMemberId;
+        try {
+            numericMemberId = Integer.parseInt(memberId);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
         for (Member member : members) {
-            if (member.getMemberId() != null
-                    && member.getMemberId().trim().equalsIgnoreCase(memberId)) {
+            if (numericMemberId == member.getMemberId()) {
                 return member;
             }
         }
@@ -203,63 +208,146 @@ public class CheckInController {
         memberInfoBox.setManaged(true);
         memberInfoBox.setVisible(true);
 
-        infoIdLabel.setText(member.getMemberId());
+        infoIdLabel.setText(Integer.toString(member.getMemberId()));
         infoNameLabel.setText(member.getFullName());
         infoPhoneLabel.setText(member.getPhone());
-        infoTypeLabel.setText(member.getMembershipType());
-        infoStatusBadge.setText(member.getMembershipStatus());
-        applyStatusBadgeStyle(infoStatusBadge, member.getMembershipStatus());
-        infoExpiryLabel.setText(member.getExpiryDate() != null
-                ? DATE_FORMATTER.format(member.getExpiryDate())
-                : "-");
     }
 
     private void clearMemberDisplay() {
         currentMember = null;
+        selectedMembership = null;
         emptyMemberLabel.setManaged(true);
         emptyMemberLabel.setVisible(true);
 
         memberInfoBox.setManaged(false);
         memberInfoBox.setVisible(false);
-
+        infoIdLabel.setText("-");
+        infoNameLabel.setText("-");
+        infoPhoneLabel.setText("-");
+        displayMembershipDetails(null);
         checkInButton.setDisable(true);
     }
 
-    private void validateMembershipForCheckIn(Member member) {
-        String status = member.getMembershipStatus() == null ? "" : member.getMembershipStatus().trim();
+    private boolean validateMembershipForCheckIn(Member member, LocalDate checkinDate) {
+        checkInButton.setDisable(true);
+        if (member == null) {
+            showBanner("Search for a member before check-in.", "banner-warning");
+            return false;
+        }
 
-        if ("active".equalsIgnoreCase(status)) {
-            checkInButton.setDisable(false);
-            showBanner("Membership is Active and eligible for check-in.", "banner-info");
+        selectedMembership = findRelevantMembership(member.getMemberId());
+        displayMembershipDetails(selectedMembership);
+
+        if (selectedMembership == null) {
+            showBanner("No membership found. Check-in is not allowed.", "banner-warning");
+            return false;
+        }
+
+        String status = selectedMembership.getDerivedStatus();
+        if (!"Active".equalsIgnoreCase(status)) {
+            if ("Expired".equalsIgnoreCase(status)) {
+                showBanner("Check-in not allowed because membership has expired.", "banner-warning");
+            } else {
+                showBanner("Check-in not allowed because membership is inactive.", "banner-warning");
+            }
+            return false;
+        }
+
+        if (hasCheckedInToday(member.getMemberId(), checkinDate)) {
+            showBanner("This member has already checked in today.", "banner-warning");
+            return false;
+        }
+
+        checkInButton.setDisable(false);
+        showBanner("Active membership: eligible to check in.", "banner-info");
+        return true;
+    }
+
+    private Membership findRelevantMembership(int memberId) {
+        Membership activeMembership = null;
+        Membership mostRecentMembership = null;
+        for (Membership membership : memberships) {
+            if (membership.getMemberId() != memberId) {
+                continue;
+            }
+            if (mostRecentMembership == null
+                    || membership.getEndDate().isAfter(mostRecentMembership.getEndDate())) {
+                mostRecentMembership = membership;
+            }
+            if ("Active".equalsIgnoreCase(membership.getDerivedStatus())
+                    && (activeMembership == null
+                    || membership.getEndDate().isAfter(activeMembership.getEndDate()))) {
+                activeMembership = membership;
+            }
+        }
+        return activeMembership != null ? activeMembership : mostRecentMembership;
+    }
+
+    private void displayMembershipDetails(Membership membership) {
+        if (membership == null) {
+            infoMembershipIdLabel.setText("-");
+            infoStartDateLabel.setText("-");
+            infoEndDateLabel.setText("-");
+            infoStatusBadge.setText("No membership found");
+            applyStatusBadgeStyle(infoStatusBadge, "No membership found");
             return;
         }
 
-        checkInButton.setDisable(true);
-        if ("expired".equalsIgnoreCase(status)) {
-            showBanner(
-                    "Warning: " + member.getFullName() + " (" + member.getMemberId()
-                            + ") has an Expired membership. Normal check-in is not allowed.",
-                    "banner-warning"
-            );
-        } else if ("inactive".equalsIgnoreCase(status)) {
-            showBanner(
-                    "Warning: " + member.getFullName() + " (" + member.getMemberId()
-                            + ") has an Inactive membership. Normal check-in is not allowed.",
-                    "banner-warning"
-            );
-        } else {
-            showBanner(
-                    "Warning: Membership status \"" + member.getMembershipStatus()
-                            + "\" is not eligible for check-in.",
-                    "banner-warning"
-            );
-        }
+        infoMembershipIdLabel.setText(Integer.toString(membership.getMembershipId()));
+        infoStartDateLabel.setText(DATE_FORMATTER.format(membership.getStartDate()));
+        infoEndDateLabel.setText(DATE_FORMATTER.format(membership.getEndDate()));
+        String status = membership.getDerivedStatus();
+        infoStatusBadge.setText(status);
+        applyStatusBadgeStyle(infoStatusBadge, status);
     }
 
-    private boolean isEligibleForCheckIn(Member member) {
-        return member != null
-                && member.getMembershipStatus() != null
-                && "active".equalsIgnoreCase(member.getMembershipStatus().trim());
+    private boolean hasCheckedInToday(int memberId, LocalDate today) {
+        for (CheckInRecord record : checkInRecords) {
+            Membership membership = findMembershipById(record.getMembershipId());
+            if (membership != null
+                    && membership.getMemberId() == memberId
+                    && record.getCheckinAt().toLocalDate().equals(today)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int generateNextAttendanceId() {
+        int maxId = 0;
+        for (CheckInRecord record : checkInRecords) {
+            maxId = Math.max(maxId, record.getAttendanceId());
+        }
+        return maxId + 1;
+    }
+
+    private ObservableValue<String> resolveMemberNameProperty(CheckInRecord record) {
+        Membership membership = findMembershipById(record.getMembershipId());
+        if (membership == null) {
+            return new ReadOnlyStringWrapper("Unknown member");
+        }
+        Member member = findMemberById(membership.getMemberId());
+        return member == null
+                ? new ReadOnlyStringWrapper("Unknown member")
+                : member.fullNameProperty();
+    }
+
+    private Membership findMembershipById(int membershipId) {
+        for (Membership membership : memberships) {
+            if (membership.getMembershipId() == membershipId) {
+                return membership;
+            }
+        }
+        return null;
+    }
+
+    private Member findMemberById(int memberId) {
+        for (Member member : members) {
+            if (member.getMemberId() == memberId) {
+                return member;
+            }
+        }
+        return null;
     }
 
     private void applyStatusBadgeStyle(Label label, String status) {

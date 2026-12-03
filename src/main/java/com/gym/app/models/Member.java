@@ -5,43 +5,37 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public class Member {
 
-    private final StringProperty memberId = new SimpleStringProperty();
+    private final ObjectProperty<Integer> memberId = new SimpleObjectProperty<>();
     private final StringProperty fullName = new SimpleStringProperty();
     private final StringProperty phone = new SimpleStringProperty();
     private final StringProperty email = new SimpleStringProperty();
-    private final StringProperty membershipType = new SimpleStringProperty();
-    private final StringProperty membershipStatus = new SimpleStringProperty();
-    private final ObjectProperty<LocalDate> expiryDate = new SimpleObjectProperty<>();
+    private final ObjectProperty<LocalDateTime> joinedAt = new SimpleObjectProperty<>();
 
-    public Member(String memberId,
+    public Member(int memberId,
                   String fullName,
                   String phone,
                   String email,
-                  String membershipType,
-                  String membershipStatus,
-                  LocalDate expiryDate) {
+                  LocalDateTime joinedAt) {
         this.memberId.set(memberId);
         this.fullName.set(fullName);
         this.phone.set(phone);
         this.email.set(email);
-        this.membershipType.set(membershipType);
-        this.membershipStatus.set(membershipStatus);
-        this.expiryDate.set(expiryDate);
+        this.joinedAt.set(joinedAt);
     }
 
-    public String getMemberId() {
+    public int getMemberId() {
         return memberId.get();
     }
 
-    public void setMemberId(String memberId) {
+    public void setMemberId(int memberId) {
         this.memberId.set(memberId);
     }
 
-    public StringProperty memberIdProperty() {
+    public ObjectProperty<Integer> memberIdProperty() {
         return memberId;
     }
 
@@ -81,39 +75,15 @@ public class Member {
         return email;
     }
 
-    public String getMembershipType() {
-        return membershipType.get();
+    public LocalDateTime getJoinedAt() {
+        return joinedAt.get();
     }
 
-    public void setMembershipType(String membershipType) {
-        this.membershipType.set(membershipType);
+    public void setJoinedAt(LocalDateTime joinedAt) {
+        this.joinedAt.set(joinedAt);
     }
 
-    public StringProperty membershipTypeProperty() {
-        return membershipType;
-    }
-
-    public String getMembershipStatus() {
-        return membershipStatus.get();
-    }
-
-    public void setMembershipStatus(String membershipStatus) {
-        this.membershipStatus.set(membershipStatus);
-    }
-
-    public StringProperty membershipStatusProperty() {
-        return membershipStatus;
-    }
-
-    public LocalDate getExpiryDate() {
-        return expiryDate.get();
-    }
-
-    public void setExpiryDate(LocalDate expiryDate) {
-        this.expiryDate.set(expiryDate);
-    }
-
-    public ObjectProperty<LocalDate> expiryDateProperty() {
-        return expiryDate;
+    public ObjectProperty<LocalDateTime> joinedAtProperty() {
+        return joinedAt;
     }
 }

@@ -2,8 +2,11 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
@@ -11,77 +14,85 @@
 <VBox xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.gym.app.controllers.MembershipFormDialogController"
-      prefWidth="460.0"
-      spacing="14.0"
+      prefWidth="600.0"
+      prefHeight="700.0"
+      spacing="12.0"
       style="-fx-background-color: #ffffff; -fx-font-family: 'Segoe UI', 'Arial', sans-serif;">
-
     <padding>
-        <Insets top="24.0" right="26.0" bottom="22.0" left="26.0"/>
+        <Insets top="22.0" right="26.0" bottom="20.0" left="26.0"/>
     </padding>
 
     <VBox spacing="3.0">
-        <Label fx:id="dialogTitleLabel"
-               text="Add Membership Package"
-               styleClass="page-title"/>
+        <Label fx:id="dialogTitleLabel" text="Create Membership" styleClass="page-title"/>
         <Label fx:id="dialogSubtitleLabel"
-               text="Enter the new package details below."
+               text="Create a membership for a member."
+               wrapText="true"
                styleClass="page-subtitle"/>
     </VBox>
 
-    <VBox spacing="10.0">
-        <VBox spacing="2.0">
-            <Label text="Package ID *" styleClass="field-label"/>
-            <TextField fx:id="packageIdField"
-                       promptText="e.g. PKG-005"
-                       styleClass="input-field"/>
-        </VBox>
-
-        <VBox spacing="2.0">
-            <Label text="Package Name *" styleClass="field-label"/>
-            <TextField fx:id="packageNameField"
-                       promptText="e.g. Weekend Plan"
-                       styleClass="input-field"/>
-        </VBox>
-
-        <HBox spacing="12.0">
-            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
-                <Label text="Duration (months) *" styleClass="field-label"/>
-                <TextField fx:id="durationField"
-                           promptText="e.g. 3"
-                           styleClass="input-field"/>
+    <ScrollPane fitToWidth="true"
+                hbarPolicy="NEVER"
+                vbarPolicy="AS_NEEDED"
+                prefViewportHeight="460.0"
+                style="-fx-background-color: transparent; -fx-background: transparent;"
+                VBox.vgrow="ALWAYS">
+        <content>
+            <VBox spacing="14.0">
+                <VBox spacing="9.0">
+                    <VBox spacing="3.0">
+                        <Label text="Membership ID" styleClass="field-label"/>
+                        <TextField fx:id="membershipIdField"
+                                   editable="false"
+                                   focusTraversable="false"
+                                   styleClass="input-field"
+                                   style="-fx-background-color: #f8fafc; -fx-text-fill: #667085;"/>
+                    </VBox>
+                    <VBox spacing="3.0">
+                        <Label text="Member *" styleClass="field-label"/>
+                        <ComboBox fx:id="memberComboBox" maxWidth="Infinity" styleClass="form-combo"/>
+                    </VBox>
+                    <HBox spacing="12.0">
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                            <Label text="Start Date *" styleClass="field-label"/>
+                            <DatePicker fx:id="startDatePicker"
+                                        maxWidth="Infinity"
+                                        styleClass="form-date-picker"/>
+                        </VBox>
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                            <Label text="End Date *" styleClass="field-label"/>
+                            <DatePicker fx:id="endDatePicker"
+                                        maxWidth="Infinity"
+                                        styleClass="form-date-picker"/>
+                        </VBox>
+                    </HBox>
+                    <VBox spacing="3.0">
+                        <Label text="Fee (VND) *" styleClass="field-label"/>
+                        <TextField fx:id="feeField"
+                                   promptText="e.g. 300000"
+                                   styleClass="input-field"/>
+                    </VBox>
+                    <CheckBox fx:id="enabledCheckBox" text="Enable Membership"/>
+                </VBox>
             </VBox>
-
-            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
-                <Label text="Price (VND) *" styleClass="field-label"/>
-                <TextField fx:id="priceField"
-                           promptText="e.g. 810000"
-                           styleClass="input-field"/>
-            </VBox>
-        </HBox>
-
-        <VBox spacing="2.0">
-            <Label text="Description" styleClass="field-label"/>
-            <TextArea fx:id="descriptionArea"
-                      promptText="Optional package details"
-                      prefRowCount="3"
-                      wrapText="true"
-                      styleClass="input-field"/>
-        </VBox>
-    </VBox>
+        </content>
+    </ScrollPane>
 
     <Label fx:id="validationLabel"
            text=""
            managed="false"
            visible="false"
+           maxWidth="Infinity"
            wrapText="true"
            styleClass="validation-message"/>
 
     <HBox alignment="CENTER_RIGHT" spacing="10.0">
         <Button text="Cancel"
+                minWidth="100.0"
                 onAction="#handleCancel"
                 styleClass="secondary-button"/>
         <Button fx:id="saveButton"
-                text="Save Package"
+                text="Create Membership"
+                minWidth="170.0"
                 onAction="#handleSave"
                 styleClass="action-primary-button"/>
     </HBox>

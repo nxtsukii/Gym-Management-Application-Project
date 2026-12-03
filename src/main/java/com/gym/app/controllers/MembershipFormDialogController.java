@@ -1,172 +1,164 @@
 package com.gym.app.controllers;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.Objects;
-import java.util.function.UnaryOperator;
 
-import com.gym.app.models.MembershipPackage;
+import com.gym.app.models.Member;
+import com.gym.app.models.Membership;
 
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextArea;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.stage.Stage;
+import javafx.util.StringConverter;
 
 public class MembershipFormDialogController {
 
-    @FXML
-    private TextField packageIdField;
+    private static final DateTimeFormatter DATE_FORMATTER =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
-    @FXML
-    private Label dialogTitleLabel;
+    @FXML private Label dialogTitleLabel;
+    @FXML private Label dialogSubtitleLabel;
+    @FXML private TextField membershipIdField;
+    @FXML private ComboBox<Member> memberComboBox;
+    @FXML private DatePicker startDatePicker;
+    @FXML private DatePicker endDatePicker;
+    @FXML private TextField feeField;
+    @FXML private CheckBox enabledCheckBox;
+    @FXML private Label validationLabel;
+    @FXML private Button saveButton;
 
-    @FXML
-    private Label dialogSubtitleLabel;
-
-    @FXML
-    private TextField packageNameField;
-
-    @FXML
-    private TextField durationField;
-
-    @FXML
-    private TextField priceField;
-
-    @FXML
-    private TextArea descriptionArea;
-
-    @FXML
-    private Label validationLabel;
-
-    @FXML
-    private Button saveButton;
-
-    private ObservableList<MembershipPackage> sharedPackages;
-    private MembershipPackage editingPackage;
-    private MembershipPackage resultPackage;
+    private ObservableList<Membership> memberships;
+    private Membership resultMembership;
     private boolean saved;
 
     @FXML
     public void initialize() {
-        UnaryOperator<TextFormatter.Change> wholeNumberFilter =
-                change -> change.getControlNewText().matches("\\d*") ? change : null;
-        durationField.setTextFormatter(new TextFormatter<>(wholeNumberFilter));
-
-        UnaryOperator<TextFormatter.Change> decimalFilter =
-                change -> change.getControlNewText().matches("\\d*(\\.\\d*)?") ? change : null;
-        priceField.setTextFormatter(new TextFormatter<>(decimalFilter));
+        StringConverter<LocalDate> dateConverter = createDateConverter();
+        startDatePicker.setConverter(dateConverter);
+        endDatePicker.setConverter(dateConverter);
+        feeField.setTextFormatter(new TextFormatter<>(
+                change -> isValidFeeInput(change.getControlNewText()) ? change : null));
     }
 
-    public void setupForAdd(ObservableList<MembershipPackage> packages) {
-        sharedPackages = Objects.requireNonNull(packages, "Shared membership packages must not be null.");
-        editingPackage = null;
-        resultPackage = null;
-        saved = false;
-        dialogTitleLabel.setText("Add Membership Package");
-        dialogSubtitleLabel.setText("Enter the new package details below.");
-        saveButton.setText("Save Package");
-        packageIdField.clear();
-        packageNameField.clear();
-        durationField.clear();
-        priceField.clear();
-        descriptionArea.clear();
+    public void setupForCreate(ObservableList<Member> members,
+                               ObservableList<Membership> sharedMemberships,
+                               int nextMembershipId) {
+        setup(members, sharedMemberships, nextMembershipId);
+        dialogTitleLabel.setText("Create Membership");
+        dialogSubtitleLabel.setText("Create a membership for a member.");
+        saveButton.setText("Create Membership");
+        memberComboBox.setDisable(false);
+        startDatePicker.setValue(LocalDate.now());
+        endDatePicker.setValue(LocalDate.now().plusMonths(1));
     }
 
-    public void setupForEdit(MembershipPackage membershipPackage,
-                             ObservableList<MembershipPackage> packages) {
-        sharedPackages = Objects.requireNonNull(packages, "Shared membership packages must not be null.");
-        editingPackage = Objects.requireNonNull(membershipPackage, "Package to edit must not be null.");
-        resultPackage = null;
+    public void setupForRenew(Member member,
+                              ObservableList<Member> members,
+                              ObservableList<Membership> sharedMemberships,
+                              int nextMembershipId) {
+        setup(members, sharedMemberships, nextMembershipId);
+        dialogTitleLabel.setText("Renew Membership");
+        dialogSubtitleLabel.setText("Create a new membership record for the selected member.");
+        saveButton.setText("Renew Membership");
+        memberComboBox.setValue(member);
+        memberComboBox.setDisable(true);
+
+        LocalDate suggestedStart = LocalDate.now();
+        for (Membership membership : sharedMemberships) {
+            if (membership.getMemberId() == member.getMemberId()
+                    && membership.getEndDate().isAfter(suggestedStart)) {
+                suggestedStart = membership.getEndDate().plusDays(1);
+            }
+        }
+        startDatePicker.setValue(suggestedStart);
+        endDatePicker.setValue(suggestedStart.plusMonths(1));
+    }
+
+    private void setup(ObservableList<Member> members,
+                       ObservableList<Membership> sharedMemberships,
+                       int nextMembershipId) {
+        memberships = Objects.requireNonNull(sharedMemberships, "Membership data must not be null.");
+        resultMembership = null;
         saved = false;
-        dialogTitleLabel.setText("Edit Membership Package");
-        dialogSubtitleLabel.setText("Update the selected package details below.");
-        saveButton.setText("Save Changes");
-        packageIdField.setText(membershipPackage.getPackageId());
-        packageNameField.setText(membershipPackage.getPackageName());
-        durationField.setText(Integer.toString(membershipPackage.getDurationMonths()));
-        priceField.setText(BigDecimal.valueOf(membershipPackage.getPrice())
-                .stripTrailingZeros()
-                .toPlainString());
-        descriptionArea.setText(membershipPackage.getDescription());
+        membershipIdField.setText(Integer.toString(nextMembershipId));
+        memberComboBox.setItems(members);
+        memberComboBox.setButtonCell(new MemberListCell());
+        memberComboBox.setCellFactory(list -> new MemberListCell());
+        memberComboBox.setValue(null);
+        feeField.setText("0");
+        enabledCheckBox.setSelected(true);
+        hideValidation();
     }
 
     @FXML
     private void handleSave() {
-        String packageId = packageIdField.getText() == null ? "" : packageIdField.getText().trim();
-        String packageName = packageNameField.getText() == null ? "" : packageNameField.getText().trim();
-        String durationText = durationField.getText() == null ? "" : durationField.getText().trim();
-        String priceText = priceField.getText() == null ? "" : priceField.getText().trim();
+        Member member = memberComboBox.getValue();
+        LocalDate startDate = startDatePicker.getValue();
+        LocalDate endDate = endDatePicker.getValue();
 
-        if (packageId.isEmpty()) {
-            showValidation("Package ID is required.");
-            packageIdField.requestFocus();
+        if (member == null) {
+            showValidation("Select a member.");
+            memberComboBox.requestFocus();
             return;
         }
-        if (packageName.isEmpty()) {
-            showValidation("Package name is required.");
-            packageNameField.requestFocus();
+        if (startDate == null || endDate == null) {
+            showValidation("Select both start and end dates.");
             return;
         }
-        if (hasDuplicateId(packageId)) {
-            showValidation("A package with this ID already exists.");
-            packageIdField.requestFocus();
-            return;
-        }
-        if (hasDuplicateName(packageName)) {
-            showValidation("A package with this name already exists.");
-            packageNameField.requestFocus();
+        if (endDate.isBefore(startDate)) {
+            showValidation("End date must not be before start date.");
+            endDatePicker.requestFocus();
             return;
         }
 
-        int durationMonths;
+        String feeText = feeField.getText() == null ? "" : feeField.getText().trim();
+        if (feeText.isEmpty() || !isValidFeeInput(feeText)) {
+            showValidation("Fee must be a non-negative whole number.");
+            feeField.requestFocus();
+            return;
+        }
+
+        BigDecimal fee;
         try {
-            durationMonths = Integer.parseInt(durationText);
+            fee = new BigDecimal(feeText);
         } catch (NumberFormatException e) {
-            showValidation("Duration must be a positive whole number of months.");
-            durationField.requestFocus();
+            showValidation("Fee must be a non-negative whole number.");
+            feeField.requestFocus();
             return;
         }
-        if (durationMonths <= 0) {
-            showValidation("Duration must be greater than zero months.");
-            durationField.requestFocus();
+        if (fee.signum() < 0) {
+            showValidation("Fee must be a non-negative whole number.");
+            feeField.requestFocus();
             return;
         }
 
-        BigDecimal price;
-        try {
-            price = new BigDecimal(priceText);
-        } catch (NumberFormatException e) {
-            showValidation("Price must be a valid positive number.");
-            priceField.requestFocus();
-            return;
-        }
-        double priceValue = price.doubleValue();
-        if (price.signum() <= 0 || priceValue <= 0.0 || !Double.isFinite(priceValue)) {
-            showValidation("Price must be greater than zero and within the supported range.");
-            priceField.requestFocus();
-            return;
+        for (Membership existing : memberships) {
+            if (existing.getMemberId() == member.getMemberId()
+                    && !startDate.isAfter(existing.getEndDate())
+                    && !existing.getStartDate().isAfter(endDate)) {
+                showValidation("The membership period overlaps an existing membership, including a disabled one.");
+                return;
+            }
         }
 
-        if (editingPackage == null) {
-            resultPackage = new MembershipPackage(
-                    packageId,
-                    packageName,
-                    durationMonths,
-                    priceValue,
-                    descriptionArea.getText(),
-                    true);
-            sharedPackages.add(resultPackage);
-        } else {
-            editingPackage.setPackageId(packageId);
-            editingPackage.setPackageName(packageName);
-            editingPackage.setDurationMonths(durationMonths);
-            editingPackage.setPrice(priceValue);
-            editingPackage.setDescription(descriptionArea.getText());
-            resultPackage = editingPackage;
-        }
+        resultMembership = new Membership(
+                Integer.parseInt(membershipIdField.getText()),
+                member.getMemberId(),
+                startDate,
+                endDate,
+                fee,
+                enabledCheckBox.isSelected());
         saved = true;
         closeDialog();
     }
@@ -174,7 +166,7 @@ public class MembershipFormDialogController {
     @FXML
     private void handleCancel() {
         saved = false;
-        resultPackage = null;
+        resultMembership = null;
         closeDialog();
     }
 
@@ -182,20 +174,8 @@ public class MembershipFormDialogController {
         return saved;
     }
 
-    public MembershipPackage getResultPackage() {
-        return resultPackage;
-    }
-
-    private boolean hasDuplicateId(String packageId) {
-        return sharedPackages.stream()
-                .anyMatch(existing -> existing != editingPackage
-                        && existing.getPackageId().equalsIgnoreCase(packageId));
-    }
-
-    private boolean hasDuplicateName(String packageName) {
-        return sharedPackages.stream()
-                .anyMatch(existing -> existing != editingPackage
-                        && existing.getPackageName().equalsIgnoreCase(packageName));
+    public Membership getResultMembership() {
+        return resultMembership;
     }
 
     private void showValidation(String message) {
@@ -204,8 +184,42 @@ public class MembershipFormDialogController {
         validationLabel.setVisible(true);
     }
 
+    private void hideValidation() {
+        validationLabel.setText("");
+        validationLabel.setManaged(false);
+        validationLabel.setVisible(false);
+    }
+
     private void closeDialog() {
-        Stage stage = (Stage) saveButton.getScene().getWindow();
-        stage.close();
+        ((Stage) saveButton.getScene().getWindow()).close();
+    }
+
+    static boolean isValidFeeInput(String numericText) {
+        return numericText != null && numericText.matches("\\d*");
+    }
+
+    static StringConverter<LocalDate> createDateConverter() {
+        return new StringConverter<>() {
+            @Override
+            public String toString(LocalDate date) {
+                return date == null ? "" : DATE_FORMATTER.format(date);
+            }
+
+            @Override
+            public LocalDate fromString(String value) {
+                String text = value == null ? "" : value.trim();
+                return text.isEmpty() ? null : LocalDate.parse(text, DATE_FORMATTER);
+            }
+        };
+    }
+
+    private static class MemberListCell extends ListCell<Member> {
+        @Override
+        protected void updateItem(Member member, boolean empty) {
+            super.updateItem(member, empty);
+            setText(empty || member == null
+                    ? null
+                    : member.getMemberId() + " - " + member.getFullName());
+        }
     }
 }
