@@ -1,157 +1,88 @@
 package com.gym.app.controllers;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import com.gym.app.models.Member;
-import com.gym.app.models.MembershipPackage;
 
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 
 public class MemberFormDialogController {
 
-    @FXML
-    private Label dialogTitleLabel;
-
-    @FXML
-    private Label dialogSubtitleLabel;
-
-    @FXML
-    private TextField memberIdField;
-
-    @FXML
-    private TextField fullNameField;
-
-    @FXML
-    private TextField phoneField;
-
-    @FXML
-    private TextField emailField;
-
-    @FXML
-    private ComboBox<String> typeComboBox;
-
-    @FXML
-    private ComboBox<String> statusComboBox;
-
-    @FXML
-    private DatePicker expiryDatePicker;
-
-    @FXML
-    private Label validationLabel;
-
-    @FXML
-    private Button saveButton;
+    @FXML private Label dialogTitleLabel;
+    @FXML private Label dialogSubtitleLabel;
+    @FXML private TextField memberIdField;
+    @FXML private TextField fullNameField;
+    @FXML private TextField phoneField;
+    @FXML private TextField emailField;
+    @FXML private Label validationLabel;
+    @FXML private Button saveButton;
 
     private Member editingMember;
     private Member resultMember;
     private boolean saved;
 
-    @FXML
-    public void initialize() {
-        statusComboBox.getItems().setAll("Active", "Expired", "Inactive");
-    }
-
-    public void setupForAdd(String nextMemberId, ObservableList<MembershipPackage> sharedPackages) {
-        this.editingMember = null;
+    public void setupForAdd(int nextMemberId) {
+        editingMember = null;
+        resultMember = null;
+        saved = false;
         dialogTitleLabel.setText("Add New Member");
-        dialogSubtitleLabel.setText("Enter the new member details below.");
+        dialogSubtitleLabel.setText("Enter the member details below.");
         saveButton.setText("Add Member");
-
-        memberIdField.setText(nextMemberId);
-        populatePackageChoices(sharedPackages, null);
-        statusComboBox.setValue("Active");
-        expiryDatePicker.setValue(LocalDate.now().plusMonths(1));
+        memberIdField.setText(Integer.toString(nextMemberId));
+        fullNameField.clear();
+        phoneField.clear();
+        emailField.clear();
+        hideValidation();
     }
 
-    public void setupForEdit(Member member, ObservableList<MembershipPackage> sharedPackages) {
-        this.editingMember = member;
+    public void setupForEdit(Member member) {
+        editingMember = member;
+        resultMember = null;
+        saved = false;
         dialogTitleLabel.setText("Edit Member");
-        dialogSubtitleLabel.setText("Update member details or renew membership.");
+        dialogSubtitleLabel.setText("Update the member details below.");
         saveButton.setText("Save Changes");
-
-        memberIdField.setText(member.getMemberId());
+        memberIdField.setText(Integer.toString(member.getMemberId()));
         fullNameField.setText(member.getFullName());
         phoneField.setText(member.getPhone());
         emailField.setText(member.getEmail());
-        populatePackageChoices(sharedPackages, member.getMembershipType());
-        statusComboBox.setValue(member.getMembershipStatus());
-        expiryDatePicker.setValue(member.getExpiryDate());
-    }
-
-    private void populatePackageChoices(ObservableList<MembershipPackage> sharedPackages,
-                                       String existingPackageName) {
-        typeComboBox.getItems().clear();
-
-        if (sharedPackages != null) {
-            for (MembershipPackage membershipPackage : sharedPackages) {
-                String packageName = membershipPackage.getPackageName();
-                if (membershipPackage.isActive()
-                        && packageName != null
-                        && !typeComboBox.getItems().contains(packageName)) {
-                    typeComboBox.getItems().add(packageName);
-                }
-            }
-        }
-
-        if (existingPackageName != null && !typeComboBox.getItems().contains(existingPackageName)) {
-            typeComboBox.getItems().add(existingPackageName);
-        }
-
-        if (existingPackageName != null) {
-            typeComboBox.setValue(existingPackageName);
-        } else if (!typeComboBox.getItems().isEmpty()) {
-            typeComboBox.setValue(typeComboBox.getItems().get(0));
-        } else {
-            typeComboBox.setValue(null);
-        }
+        hideValidation();
     }
 
     @FXML
     private void handleSave() {
-        String id = memberIdField.getText().trim();
-        String fullName = fullNameField.getText().trim();
-        String phone = phoneField.getText().trim();
-        String email = emailField.getText().trim();
-        String type = typeComboBox.getValue();
-        String status = statusComboBox.getValue();
-        LocalDate expiryDate = expiryDatePicker.getValue();
+        String fullName = fullNameField.getText() == null ? "" : fullNameField.getText().trim();
+        String phone = phoneField.getText() == null ? "" : phoneField.getText().trim();
+        String email = emailField.getText() == null ? "" : emailField.getText().trim();
 
         if (fullName.isEmpty()) {
             showValidation("Full name is required.");
             return;
         }
-
-        if (phone.isEmpty() || !phone.matches("[0-9+\\-\\s]{8,15}")) {
+        if (!phone.matches("[0-9+\\-\\s]{8,15}")) {
             showValidation("Enter a valid phone number (8 to 15 digits).");
             return;
         }
-
-        if (email.isEmpty() || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+        if (!email.isEmpty() && !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
             showValidation("Enter a valid email address.");
             return;
         }
 
-        if (type == null || status == null || expiryDate == null) {
-            showValidation("Select membership type, status, and expiry date.");
-            return;
-        }
-
         if (editingMember == null) {
-            resultMember = new Member(id, fullName, phone, email, type, status, expiryDate);
+            resultMember = new Member(
+                    Integer.parseInt(memberIdField.getText()),
+                    fullName,
+                    phone,
+                    email.isEmpty() ? null : email,
+                    LocalDateTime.now());
         } else {
             editingMember.setFullName(fullName);
             editingMember.setPhone(phone);
-            editingMember.setEmail(email);
-            editingMember.setMembershipType(type);
-            editingMember.setMembershipStatus(status);
-            editingMember.setExpiryDate(expiryDate);
+            editingMember.setEmail(email.isEmpty() ? null : email);
             resultMember = editingMember;
         }
 
@@ -162,6 +93,7 @@ public class MemberFormDialogController {
     @FXML
     private void handleCancel() {
         saved = false;
+        resultMember = null;
         closeDialog();
     }
 
@@ -179,8 +111,13 @@ public class MemberFormDialogController {
         validationLabel.setVisible(true);
     }
 
+    private void hideValidation() {
+        validationLabel.setText("");
+        validationLabel.setManaged(false);
+        validationLabel.setVisible(false);
+    }
+
     private void closeDialog() {
-        Stage stage = (Stage) fullNameField.getScene().getWindow();
-        stage.close();
+        ((Stage) saveButton.getScene().getWindow()).close();
     }
 }

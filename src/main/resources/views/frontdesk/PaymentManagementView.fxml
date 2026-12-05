@@ -1,197 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.Tab?>
-<?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<TabPane xmlns="http://javafx.com/javafx/21"
-         xmlns:fx="http://javafx.com/fxml/1"
-         fx:controller="com.gym.app.controllers.PaymentManagementController"
-         tabClosingPolicy="UNAVAILABLE">
-    <tabs>
-        <Tab text="Payment Management">
-            <content>
-                <ScrollPane fitToWidth="true"
-                            hbarPolicy="NEVER"
-                            style="-fx-background-color: transparent; -fx-background: transparent;">
-                    <content>
-        <VBox spacing="14.0">
-            <HBox spacing="12.0">
-                <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                    <Label text="TOTAL REVENUE" styleClass="detail-label"/>
-                    <Label fx:id="totalRevenueLabel" text="0 VND" styleClass="card-title"/>
-                    <Label text="Completed payments" styleClass="card-subtitle"/>
-                </VBox>
-                <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                    <Label text="OUTSTANDING FEES" styleClass="detail-label"/>
-                    <Label fx:id="outstandingFeesLabel" text="0 VND" styleClass="card-title"/>
-                    <Label text="Unpaid and overdue" styleClass="card-subtitle"/>
-                </VBox>
-                <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                    <Label text="OVERDUE FEES" styleClass="detail-label"/>
-                    <Label fx:id="overdueFeesLabel" text="0 VND" styleClass="card-title"/>
-                    <Label text="Past due date" styleClass="card-subtitle"/>
-                </VBox>
-                <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                    <Label text="TOTAL TRANSACTIONS" styleClass="detail-label"/>
-                    <Label fx:id="totalTransactionsLabel" text="0" styleClass="card-title"/>
-                    <Label text="Includes voided records" styleClass="card-subtitle"/>
-                </VBox>
-            </HBox>
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.gym.app.controllers.PaymentManagementController"
+      spacing="16.0">
 
-            <VBox spacing="10.0" styleClass="card">
-                <HBox alignment="CENTER_LEFT" spacing="10.0">
-                    <Label text="Outstanding Fees" styleClass="card-title"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="feeCountLabel" text="Showing 0 of 0 outstanding fees" styleClass="card-subtitle"/>
-                </HBox>
+    <VBox spacing="12.0" VBox.vgrow="ALWAYS" styleClass="card">
+        <Label text="Payment History &amp; Receipts" styleClass="card-title"/>
 
-                <HBox alignment="CENTER_LEFT" spacing="8.0">
-                    <TextField fx:id="feeSearchField"
-                               promptText="Search fee ID, member, or description..."
-                               HBox.hgrow="ALWAYS"
-                               styleClass="search-field"/>
-                    <ComboBox fx:id="feeCategoryFilter" prefWidth="145.0" styleClass="form-combo"/>
-                    <ComboBox fx:id="feeStatusFilter" prefWidth="145.0" styleClass="form-combo"/>
-                    <Button text="Search" onAction="#handleFeeSearch" styleClass="action-primary-button"/>
-                    <Button text="Reset" onAction="#handleFeeReset" styleClass="secondary-button"/>
-                    <Button fx:id="recordFullPaymentButton"
-                            text="Record Payment"
-                            onAction="#handleRecordFullPayment"
-                            styleClass="action-primary-button"/>
-                </HBox>
-
-                <TableView fx:id="feeTable" prefHeight="205.0" minHeight="170.0">
-                    <columns>
-                        <TableColumn fx:id="feeIdColumn" text="Fee ID" minWidth="80.0" prefWidth="90.0"/>
-                        <TableColumn fx:id="feeMemberColumn" text="Member" minWidth="105.0" prefWidth="125.0"/>
-                        <TableColumn fx:id="feeCategoryColumn" text="Category" minWidth="105.0" prefWidth="120.0"/>
-                        <TableColumn fx:id="feeDescriptionColumn" text="Description" minWidth="125.0" prefWidth="165.0"/>
-                        <TableColumn fx:id="feeAmountColumn" text="Amount" minWidth="115.0" prefWidth="135.0"/>
-                        <TableColumn fx:id="feeDueDateColumn" text="Due Date" minWidth="90.0" prefWidth="105.0"/>
-                        <TableColumn fx:id="feeStatusColumn" text="Fee Status" minWidth="95.0" prefWidth="110.0"/>
-                    </columns>
-                    <placeholder>
-                        <Label text="No outstanding fees match the current search or filters."
-                               styleClass="card-subtitle"/>
-                    </placeholder>
-                </TableView>
-
-                <VBox spacing="8.0">
-                    <Label text="Fee Details" styleClass="card-title"/>
-                    <Label fx:id="feeDetailsEmptyLabel"
-                           text="Select an outstanding fee to view its details."
-                           wrapText="true"
-                           styleClass="card-subtitle"/>
-                    <VBox fx:id="feeDetailsBox" managed="false" visible="false">
-                        <GridPane hgap="14.0" vgap="8.0">
-                            <columnConstraints>
-                                <ColumnConstraints minWidth="95.0"/>
-                                <ColumnConstraints hgrow="ALWAYS"/>
-                                <ColumnConstraints minWidth="105.0"/>
-                                <ColumnConstraints hgrow="ALWAYS"/>
-                            </columnConstraints>
-
-                            <Label text="Fee ID" styleClass="detail-label" GridPane.rowIndex="0"/>
-                            <Label fx:id="detailFeeIdLabel" text="-" styleClass="detail-value"
-                                   GridPane.rowIndex="0" GridPane.columnIndex="1"/>
-                            <Label text="Member ID" styleClass="detail-label"
-                                   GridPane.rowIndex="0" GridPane.columnIndex="2"/>
-                            <Label fx:id="detailMemberIdLabel" text="-" styleClass="detail-value"
-                                   GridPane.rowIndex="0" GridPane.columnIndex="3"/>
-
-                            <Label text="Member Name" styleClass="detail-label" GridPane.rowIndex="1"/>
-                            <Label fx:id="detailMemberNameLabel" text="-" styleClass="detail-value"
-                                   GridPane.rowIndex="1" GridPane.columnIndex="1"/>
-                            <Label text="Category" styleClass="detail-label"
-                                   GridPane.rowIndex="1" GridPane.columnIndex="2"/>
-                            <Label fx:id="detailCategoryLabel" text="-" styleClass="detail-value"
-                                   GridPane.rowIndex="1" GridPane.columnIndex="3"/>
-
-                            <Label text="Description" styleClass="detail-label" GridPane.rowIndex="2"/>
-                            <Label fx:id="detailDescriptionLabel" text="-" wrapText="true"
-                                   styleClass="detail-value" GridPane.rowIndex="2"
-                                   GridPane.columnIndex="1" GridPane.columnSpan="3"/>
-
-                            <Label text="Amount" styleClass="detail-label" GridPane.rowIndex="3"/>
-                            <Label fx:id="detailAmountLabel" text="-" styleClass="detail-value"
-                                   GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                            <Label text="Due Date" styleClass="detail-label"
-                                   GridPane.rowIndex="3" GridPane.columnIndex="2"/>
-                            <Label fx:id="detailDueDateLabel" text="-" styleClass="detail-value"
-                                   GridPane.rowIndex="3" GridPane.columnIndex="3"/>
-
-                            <Label text="Current Status" styleClass="detail-label" GridPane.rowIndex="4"/>
-                            <Label fx:id="detailStatusLabel" text="-" styleClass="badge-neutral"
-                                   GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-                        </GridPane>
-                    </VBox>
-                </VBox>
-            </VBox>
-
-            <VBox spacing="10.0" styleClass="card">
-                <HBox alignment="CENTER_LEFT" spacing="10.0">
-                    <Label text="Payment History" styleClass="card-title"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="paymentCountLabel"
-                           text="Showing 0 of 0 transactions"
-                           styleClass="card-subtitle"/>
-                    <Button text="Void Payment"
-                            onAction="#handleVoidPayment"
-                            styleClass="danger-button"/>
-                </HBox>
-
-                <HBox alignment="CENTER_LEFT" spacing="8.0">
-                    <TextField fx:id="paymentSearchField"
-                               promptText="Search payment, fee, member, method, or staff..."
-                               HBox.hgrow="ALWAYS"
-                               styleClass="search-field"/>
-                    <ComboBox fx:id="paymentStatusFilter" prefWidth="175.0" styleClass="form-combo"/>
-                    <Button text="Search" onAction="#handlePaymentSearch" styleClass="action-primary-button"/>
-                    <Button text="Reset" onAction="#handlePaymentReset" styleClass="secondary-button"/>
-                </HBox>
-
-                <TableView fx:id="paymentTable"
-                           prefHeight="205.0"
-                           minHeight="170.0"
-                           minWidth="0.0"
-                           maxWidth="Infinity">
-                    <columns>
-                        <TableColumn fx:id="paymentIdColumn" text="Payment ID" minWidth="110.0" prefWidth="125.0"/>
-                        <TableColumn fx:id="paymentFeeIdColumn" text="Fee ID" minWidth="80.0" prefWidth="90.0"/>
-                        <TableColumn fx:id="paymentMemberColumn" text="Member" minWidth="100.0" prefWidth="115.0"/>
-                        <TableColumn fx:id="paymentAmountColumn" text="Amount" minWidth="115.0" prefWidth="130.0"/>
-                        <TableColumn fx:id="paymentMethodColumn" text="Method" minWidth="100.0" prefWidth="115.0"/>
-                        <TableColumn fx:id="paymentDateColumn" text="Payment Date" minWidth="110.0" prefWidth="125.0"/>
-                        <TableColumn fx:id="recordedByColumn" text="Recorded By" minWidth="110.0" prefWidth="125.0"/>
-                        <TableColumn fx:id="paymentStatusColumn" text="Status" minWidth="120.0" prefWidth="130.0"/>
-                        <TableColumn fx:id="paymentActionsColumn" text="Details" minWidth="140.0" prefWidth="150.0"/>
-                    </columns>
-                    <placeholder>
-                        <Label text="No payment records match the current search or filter." styleClass="card-subtitle"/>
-                    </placeholder>
-                </TableView>
-            </VBox>
-        </VBox>
-                    </content>
-                </ScrollPane>
-            </content>
-        </Tab>
-        <Tab text="Payment Report">
-            <content>
-                <fx:include fx:id="paymentReport" source="PaymentReportView.fxml"/>
-            </content>
-        </Tab>
-    </tabs>
-</TabPane>
+        <TableView fx:id="paymentTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="paymentIdColumn" text="Payment ID"
+                             minWidth="105.0" prefWidth="120.0"/>
+                <TableColumn fx:id="paymentMembershipIdColumn" text="Membership ID"
+                             minWidth="115.0" prefWidth="135.0"/>
+                <TableColumn fx:id="paymentAmountColumn" text="Amount"
+                             minWidth="140.0" prefWidth="165.0"/>
+                <TableColumn fx:id="paymentPaidAtColumn" text="Paid At"
+                             minWidth="170.0" prefWidth="195.0"/>
+                <TableColumn fx:id="paymentActionsColumn" text="Receipt"
+                             minWidth="135.0" prefWidth="150.0"/>
+            </columns>
+            <placeholder>
+                <Label text="No payment records found." styleClass="card-subtitle"/>
+            </placeholder>
+        </TableView>
+    </VBox>
+</VBox>

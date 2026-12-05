@@ -6,9 +6,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
-import java.util.EnumMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 import com.gym.app.models.PaymentRecord;
@@ -36,7 +34,8 @@ public class PaymentReportController {
     private static final String THIS_WEEK = "This Week";
     private static final String THIS_MONTH = "This Month";
     private static final String CUSTOM_RANGE = "Custom Date Range";
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter DATE_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final NumberFormat VND_FORMATTER =
             NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
 
@@ -44,10 +43,7 @@ public class PaymentReportController {
     private Label totalRevenueLabel;
 
     @FXML
-    private Label completedTransactionsLabel;
-
-    @FXML
-    private Label voidedTransactionsLabel;
+    private Label transactionCountLabel;
 
     @FXML
     private ComboBox<String> dateRangeFilter;
@@ -65,18 +61,6 @@ public class PaymentReportController {
     private Label dateRangeValidationLabel;
 
     @FXML
-    private Label cashRevenueLabel;
-
-    @FXML
-    private Label cardRevenueLabel;
-
-    @FXML
-    private Label bankTransferRevenueLabel;
-
-    @FXML
-    private Label otherRevenueLabel;
-
-    @FXML
     private TextField searchField;
 
     @FXML
@@ -86,31 +70,17 @@ public class PaymentReportController {
     private TableView<PaymentRecord> paymentTable;
 
     @FXML
-    private TableColumn<PaymentRecord, String> paymentIdColumn;
+    private TableColumn<PaymentRecord, Integer> paymentIdColumn;
 
     @FXML
-    private TableColumn<PaymentRecord, String> feeIdColumn;
-
-    @FXML
-    private TableColumn<PaymentRecord, String> memberColumn;
+    private TableColumn<PaymentRecord, Integer> membershipIdColumn;
 
     @FXML
     private TableColumn<PaymentRecord, BigDecimal> amountColumn;
 
     @FXML
-    private TableColumn<PaymentRecord, String> paymentMethodColumn;
+    private TableColumn<PaymentRecord, String> paidAtColumn;
 
-    @FXML
-    private TableColumn<PaymentRecord, String> paymentDateColumn;
-
-    @FXML
-    private TableColumn<PaymentRecord, String> recordedByColumn;
-
-    @FXML
-    private TableColumn<PaymentRecord, PaymentRecord.Status> statusColumn;
-
-    private final Map<PaymentRecord.PaymentMethod, Label> methodRevenueLabels =
-            new EnumMap<>(PaymentRecord.PaymentMethod.class);
     private final ListChangeListener<PaymentRecord> paymentListListener = change -> refreshReport();
     private ObservableList<PaymentRecord> paymentRecords;
     private FilteredList<PaymentRecord> filteredPayments;
@@ -130,11 +100,6 @@ public class PaymentReportController {
         dateRangeFilter.setValue(THIS_MONTH);
         customDateRangeBox.setManaged(false);
         customDateRangeBox.setVisible(false);
-
-        methodRevenueLabels.put(PaymentRecord.PaymentMethod.CASH, cashRevenueLabel);
-        methodRevenueLabels.put(PaymentRecord.PaymentMethod.CARD, cardRevenueLabel);
-        methodRevenueLabels.put(PaymentRecord.PaymentMethod.BANK_TRANSFER, bankTransferRevenueLabel);
-        methodRevenueLabels.put(PaymentRecord.PaymentMethod.OTHER, otherRevenueLabel);
 
         setupPaymentTable();
         searchField.textProperty().addListener((observable, oldValue, newValue) -> applyFilters());
@@ -158,21 +123,13 @@ public class PaymentReportController {
 
     private void setupPaymentTable() {
         paymentIdColumn.setCellValueFactory(cellData ->
-                new ReadOnlyStringWrapper(cellData.getValue().paymentId()));
-        feeIdColumn.setCellValueFactory(cellData ->
-                new ReadOnlyStringWrapper(cellData.getValue().feeId()));
-        memberColumn.setCellValueFactory(cellData ->
-                new ReadOnlyStringWrapper(displayValue(cellData.getValue().memberName())));
+                new ReadOnlyObjectWrapper<>(cellData.getValue().paymentId()));
+        membershipIdColumn.setCellValueFactory(cellData ->
+                new ReadOnlyObjectWrapper<>(cellData.getValue().membershipId()));
         amountColumn.setCellValueFactory(cellData ->
                 new ReadOnlyObjectWrapper<>(cellData.getValue().amount()));
-        paymentMethodColumn.setCellValueFactory(cellData ->
-                new ReadOnlyStringWrapper(cellData.getValue().paymentMethod().getDisplayName()));
-        paymentDateColumn.setCellValueFactory(cellData ->
-                new ReadOnlyStringWrapper(DATE_FORMATTER.format(cellData.getValue().paymentDate())));
-        recordedByColumn.setCellValueFactory(cellData ->
-                new ReadOnlyStringWrapper(cellData.getValue().recordingStaffName()));
-        statusColumn.setCellValueFactory(cellData ->
-                new ReadOnlyObjectWrapper<>(cellData.getValue().status()));
+        paidAtColumn.setCellValueFactory(cellData ->
+                new ReadOnlyStringWrapper(DATE_TIME_FORMATTER.format(cellData.getValue().paidAt())));
 
         amountColumn.setCellFactory(column -> new TableCell<>() {
             @Override
@@ -180,25 +137,6 @@ public class PaymentReportController {
                 super.updateItem(amount, empty);
                 setText(empty || amount == null ? null : formatVnd(amount));
                 setAlignment(Pos.CENTER_RIGHT);
-            }
-        });
-        statusColumn.setCellFactory(column -> new TableCell<>() {
-            private final Label badge = new Label();
-
-            @Override
-            protected void updateItem(PaymentRecord.Status status, boolean empty) {
-                super.updateItem(status, empty);
-                if (empty || status == null) {
-                    setGraphic(null);
-                    setText(null);
-                    return;
-                }
-
-                badge.setText(status.getDisplayName());
-                badge.getStyleClass().setAll(
-                        status == PaymentRecord.Status.COMPLETED ? "badge-active" : "badge-inactive");
-                setGraphic(badge);
-                setText(null);
             }
         });
         paymentTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
@@ -300,28 +238,11 @@ public class PaymentReportController {
                 .filter(this::isWithinDateRange)
                 .toList();
         BigDecimal revenue = dateRangePayments.stream()
-                .filter(payment -> payment.status() == PaymentRecord.Status.COMPLETED)
                 .map(PaymentRecord::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        long completedCount = dateRangePayments.stream()
-                .filter(payment -> payment.status() == PaymentRecord.Status.COMPLETED)
-                .count();
-        long voidedCount = dateRangePayments.stream()
-                .filter(payment -> payment.status() == PaymentRecord.Status.VOIDED)
-                .count();
 
         totalRevenueLabel.setText(formatVnd(revenue));
-        completedTransactionsLabel.setText(Long.toString(completedCount));
-        voidedTransactionsLabel.setText(Long.toString(voidedCount));
-
-        for (PaymentRecord.PaymentMethod method : PaymentRecord.PaymentMethod.values()) {
-            BigDecimal methodRevenue = dateRangePayments.stream()
-                    .filter(payment -> payment.status() == PaymentRecord.Status.COMPLETED)
-                    .filter(payment -> payment.paymentMethod() == method)
-                    .map(PaymentRecord::amount)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            methodRevenueLabels.get(method).setText(formatVnd(methodRevenue));
-        }
+        transactionCountLabel.setText(Long.toString(dateRangePayments.size()));
     }
 
     private void updateResultCount() {
@@ -329,34 +250,25 @@ public class PaymentReportController {
         long inRange = paymentRecords == null || !dateRangeValid
                 ? 0
                 : paymentRecords.stream().filter(this::isWithinDateRange).count();
-        resultCountLabel.setText("Showing " + shown + " of " + inRange + " transactions");
+        resultCountLabel.setText("Showing " + shown + " of " + inRange + " payments");
     }
 
     private boolean isWithinDateRange(PaymentRecord payment) {
         if (!dateRangeValid || rangeStart == null || rangeEnd == null) {
             return false;
         }
-        LocalDate paymentDate = payment.paymentDate();
-        return !paymentDate.isBefore(rangeStart) && !paymentDate.isAfter(rangeEnd);
+        LocalDate paidDate = payment.paidAt().toLocalDate();
+        return !paidDate.isBefore(rangeStart) && !paidDate.isAfter(rangeEnd);
     }
 
     private static boolean matchesSearch(PaymentRecord payment, String query) {
         return query.isEmpty()
-                || containsIgnoreCase(payment.paymentId(), query)
-                || containsIgnoreCase(payment.feeId(), query)
-                || containsIgnoreCase(payment.memberName(), query);
-    }
-
-    private static boolean containsIgnoreCase(String value, String query) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
+                || Integer.toString(payment.paymentId()).contains(query)
+                || Integer.toString(payment.membershipId()).contains(query);
     }
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private static String displayValue(String value) {
-        return value == null || value.isBlank() ? "-" : value;
     }
 
     private static String formatVnd(BigDecimal amount) {

@@ -24,16 +24,11 @@
                 <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
                     <Label text="TOTAL REVENUE" styleClass="detail-label"/>
                     <Label fx:id="totalRevenueLabel" text="0 VND" styleClass="card-title"/>
-                    <Label text="Completed payments in range" styleClass="card-subtitle"/>
+                    <Label text="Payments in selected range" styleClass="card-subtitle"/>
                 </VBox>
                 <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                    <Label text="COMPLETED TRANSACTIONS" styleClass="detail-label"/>
-                    <Label fx:id="completedTransactionsLabel" text="0" styleClass="card-title"/>
-                    <Label text="In selected date range" styleClass="card-subtitle"/>
-                </VBox>
-                <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                    <Label text="VOIDED TRANSACTIONS" styleClass="detail-label"/>
-                    <Label fx:id="voidedTransactionsLabel" text="0" styleClass="card-title"/>
+                    <Label text="PAYMENT TRANSACTIONS" styleClass="detail-label"/>
+                    <Label fx:id="transactionCountLabel" text="0" styleClass="card-title"/>
                     <Label text="In selected date range" styleClass="card-subtitle"/>
                 </VBox>
             </HBox>
@@ -63,38 +58,16 @@
             </VBox>
 
             <VBox spacing="10.0" styleClass="card">
-                <Label text="Payment Method Breakdown" styleClass="card-title"/>
-                <HBox spacing="12.0">
-                    <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                        <Label text="CASH" styleClass="detail-label"/>
-                        <Label fx:id="cashRevenueLabel" text="0 VND" styleClass="card-title"/>
-                    </VBox>
-                    <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                        <Label text="CARD" styleClass="detail-label"/>
-                        <Label fx:id="cardRevenueLabel" text="0 VND" styleClass="card-title"/>
-                    </VBox>
-                    <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                        <Label text="BANK TRANSFER" styleClass="detail-label"/>
-                        <Label fx:id="bankTransferRevenueLabel" text="0 VND" styleClass="card-title"/>
-                    </VBox>
-                    <VBox spacing="7.0" HBox.hgrow="ALWAYS" styleClass="card">
-                        <Label text="OTHER" styleClass="detail-label"/>
-                        <Label fx:id="otherRevenueLabel" text="0 VND" styleClass="card-title"/>
-                    </VBox>
-                </HBox>
-            </VBox>
-
-            <VBox spacing="10.0" styleClass="card">
                 <HBox alignment="CENTER_LEFT" spacing="10.0">
                     <Label text="Payment Report" styleClass="card-title"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Label fx:id="resultCountLabel"
-                           text="Showing 0 of 0 transactions"
+                           text="Showing 0 of 0 payments"
                            styleClass="card-subtitle"/>
                 </HBox>
                 <HBox alignment="CENTER_LEFT" spacing="8.0">
                     <TextField fx:id="searchField"
-                               promptText="Search payment ID, fee ID, or member..."
+                               promptText="Search payment ID or membership ID..."
                                HBox.hgrow="ALWAYS"
                                styleClass="search-field"/>
                     <Button text="Search" onAction="#handleSearch" styleClass="action-primary-button"/>
@@ -106,17 +79,17 @@
                            minWidth="0.0"
                            maxWidth="Infinity">
                     <columns>
-                        <TableColumn fx:id="paymentIdColumn" text="Payment ID" minWidth="100.0" prefWidth="120.0"/>
-                        <TableColumn fx:id="feeIdColumn" text="Fee ID" minWidth="75.0" prefWidth="90.0"/>
-                        <TableColumn fx:id="memberColumn" text="Member" minWidth="105.0" prefWidth="145.0"/>
-                        <TableColumn fx:id="amountColumn" text="Amount" minWidth="110.0" prefWidth="135.0"/>
-                        <TableColumn fx:id="paymentMethodColumn" text="Payment Method" minWidth="110.0" prefWidth="145.0"/>
-                        <TableColumn fx:id="paymentDateColumn" text="Payment Date" minWidth="105.0" prefWidth="125.0"/>
-                        <TableColumn fx:id="recordedByColumn" text="Recorded By" minWidth="105.0" prefWidth="125.0"/>
-                        <TableColumn fx:id="statusColumn" text="Status" minWidth="105.0" prefWidth="120.0"/>
+                        <TableColumn fx:id="paymentIdColumn"
+                                     text="Payment ID" minWidth="100.0" prefWidth="130.0"/>
+                        <TableColumn fx:id="membershipIdColumn"
+                                     text="Membership ID" minWidth="120.0" prefWidth="160.0"/>
+                        <TableColumn fx:id="amountColumn"
+                                     text="Amount" minWidth="110.0" prefWidth="150.0"/>
+                        <TableColumn fx:id="paidAtColumn"
+                                     text="Paid At" minWidth="155.0" prefWidth="190.0"/>
                     </columns>
                     <placeholder>
-                        <Label text="No payment transactions match the selected date range and search."
+                        <Label text="No payments match the selected date range and search."
                                styleClass="card-subtitle"/>
                     </placeholder>
                 </TableView>

@@ -16,7 +16,7 @@
 
     <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="card">
         <TextField fx:id="searchField"
-                   promptText="Enter Member ID (e.g., MEM-1001)..."
+                   promptText="Enter numeric Member ID (e.g., 1001)..."
                    onAction="#handleSearch"
                    HBox.hgrow="ALWAYS"
                    styleClass="search-field"/>
@@ -63,18 +63,23 @@
                 </VBox>
 
                 <VBox spacing="2.0">
-                    <Label text="MEMBERSHIP TYPE" styleClass="detail-label"/>
-                    <Label fx:id="infoTypeLabel" text="-" styleClass="detail-value"/>
+                    <Label text="MEMBERSHIP ID" styleClass="detail-label"/>
+                    <Label fx:id="infoMembershipIdLabel" text="-" styleClass="detail-value"/>
+                </VBox>
+
+                <VBox spacing="2.0">
+                    <Label text="START DATE" styleClass="detail-label"/>
+                    <Label fx:id="infoStartDateLabel" text="-" styleClass="detail-value"/>
+                </VBox>
+
+                <VBox spacing="2.0">
+                    <Label text="END DATE" styleClass="detail-label"/>
+                    <Label fx:id="infoEndDateLabel" text="-" styleClass="detail-value"/>
                 </VBox>
 
                 <VBox spacing="4.0">
                     <Label text="MEMBERSHIP STATUS" styleClass="detail-label"/>
                     <Label fx:id="infoStatusBadge" text="-" styleClass="badge-neutral"/>
-                </VBox>
-
-                <VBox spacing="2.0">
-                    <Label text="EXPIRY DATE" styleClass="detail-label"/>
-                    <Label fx:id="infoExpiryLabel" text="-" styleClass="detail-value"/>
                 </VBox>
             </VBox>
 
@@ -99,16 +104,14 @@
 
             <TableView fx:id="historyTable" VBox.vgrow="ALWAYS">
                 <columns>
-                    <TableColumn fx:id="historyIdColumn" text="Member ID"
-                                 minWidth="105.0" prefWidth="115.0"/>
-                    <TableColumn fx:id="historyNameColumn" text="Member Name"
-                                 minWidth="150.0" prefWidth="180.0"/>
-                    <TableColumn fx:id="historyTypeColumn" text="Membership Type"
-                                 minWidth="120.0" prefWidth="135.0"/>
+                    <TableColumn fx:id="historyAttendanceIdColumn" text="Attendance ID"
+                                 minWidth="100.0" prefWidth="115.0"/>
+                    <TableColumn fx:id="historyMembershipIdColumn" text="Membership ID"
+                                 minWidth="105.0" prefWidth="120.0"/>
+                    <TableColumn fx:id="historyMemberNameColumn" text="Member Name"
+                                 minWidth="145.0" prefWidth="185.0"/>
                     <TableColumn fx:id="historyTimeColumn" text="Check-in Date &amp; Time"
-                                 minWidth="165.0" prefWidth="180.0"/>
-                    <TableColumn fx:id="historyStatusColumn" text="Check-in Status"
-                                 minWidth="115.0" prefWidth="130.0"/>
+                                 minWidth="175.0" prefWidth="210.0"/>
                 </columns>
                 <placeholder>
                     <Label text="No check-in records yet." styleClass="card-subtitle"/>

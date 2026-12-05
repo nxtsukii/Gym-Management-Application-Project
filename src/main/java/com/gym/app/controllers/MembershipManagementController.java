@@ -1,29 +1,31 @@
 package com.gym.app.controllers;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URL;
-import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import com.gym.app.models.MembershipPackage;
+import com.gym.app.models.Member;
+import com.gym.app.models.Membership;
+import com.gym.app.models.PaymentRecord;
 
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
@@ -31,167 +33,179 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
 import javafx.stage.Modality;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 
 public class MembershipManagementController {
 
     private static final Logger LOGGER = Logger.getLogger(MembershipManagementController.class.getName());
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String ALL_STATUSES = "All";
-    private static final NumberFormat VND_FORMATTER =
-            NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
 
     @FXML
     private TextField searchField;
-
     @FXML
     private ComboBox<String> statusFilterComboBox;
-
     @FXML
     private Label feedbackBanner;
-
     @FXML
-    private Label packageCountLabel;
-
+    private Label membershipCountLabel;
     @FXML
-    private TableView<MembershipPackage> packageTable;
-
+    private TableView<Membership> membershipTable;
     @FXML
-    private TableColumn<MembershipPackage, String> idColumn;
-
+    private TableColumn<Membership, Integer> membershipIdColumn;
     @FXML
-    private TableColumn<MembershipPackage, String> nameColumn;
-
+    private TableColumn<Membership, String> memberColumn;
     @FXML
-    private TableColumn<MembershipPackage, String> durationColumn;
-
+    private TableColumn<Membership, LocalDate> startDateColumn;
     @FXML
-    private TableColumn<MembershipPackage, Double> priceColumn;
-
+    private TableColumn<Membership, LocalDate> endDateColumn;
     @FXML
-    private TableColumn<MembershipPackage, String> descriptionColumn;
-
+    private TableColumn<Membership, BigDecimal> feeColumn;
     @FXML
-    private TableColumn<MembershipPackage, Boolean> statusColumn;
+    private TableColumn<Membership, Boolean> enabledColumn;
+    @FXML private TableColumn<Membership, String> statusColumn;
+    @FXML private TableColumn<Membership, Void> actionsColumn;
 
-    @FXML
-    private TableColumn<MembershipPackage, Void> actionsColumn;
-
-    private ObservableList<MembershipPackage> packages;
-    private FilteredList<MembershipPackage> filteredPackages;
-    private final ListChangeListener<MembershipPackage> packageListListener =
-            change -> updatePackageCount();
+    private ObservableList<Member> members;
+    private ObservableList<Membership> memberships;
+    private ObservableList<PaymentRecord> paymentRecords;
+    private FilteredList<Membership> filteredMemberships;
 
     @FXML
     public void initialize() {
-        statusFilterComboBox.getItems().setAll(ALL_STATUSES, "Active", "Inactive");
+        statusFilterComboBox.getItems().setAll(ALL_STATUSES, "Active", "Expired", "Inactive");
         statusFilterComboBox.setValue(ALL_STATUSES);
         setupTableColumns();
-        packageTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        membershipTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
     }
 
-    public void setMembershipPackages(ObservableList<MembershipPackage> sharedPackages) {
-        if (packages != null) {
-            packages.removeListener(packageListListener);
-        }
-        packages = Objects.requireNonNull(sharedPackages, "Shared membership packages must not be null.");
+    public void setSharedData(ObservableList<Member> sharedMembers,
+                              ObservableList<Membership> sharedMemberships,
+                              ObservableList<PaymentRecord> sharedPaymentRecords) {
+        members = Objects.requireNonNull(sharedMembers, "Shared members must not be null.");
+        memberships = Objects.requireNonNull(sharedMemberships, "Shared memberships must not be null.");
+        paymentRecords = Objects.requireNonNull(sharedPaymentRecords, "Shared payment records must not be null.");
         bindTableData();
-        packages.addListener(packageListListener);
     }
 
     private void setupTableColumns() {
-        idColumn.setCellValueFactory(cellData -> cellData.getValue().packageIdProperty());
-        nameColumn.setCellValueFactory(cellData -> cellData.getValue().packageNameProperty());
-        durationColumn.setCellValueFactory(cellData ->
-                new ReadOnlyStringWrapper(cellData.getValue().getFormattedDuration()));
-        priceColumn.setCellValueFactory(cellData -> cellData.getValue().priceProperty().asObject());
-        descriptionColumn.setCellValueFactory(cellData -> cellData.getValue().descriptionProperty());
-        statusColumn.setCellValueFactory(cellData -> cellData.getValue().activeProperty());
+        membershipIdColumn.setCellValueFactory(cellData ->
+                cellData.getValue().membershipIdProperty().asObject());
+        memberColumn.setCellValueFactory(cellData ->
+                new ReadOnlyStringWrapper(getMemberDisplay(cellData.getValue().getMemberId())));
+        startDateColumn.setCellValueFactory(cellData ->
+                new ReadOnlyObjectWrapper<>(cellData.getValue().getStartDate()));
+        endDateColumn.setCellValueFactory(cellData ->
+                new ReadOnlyObjectWrapper<>(cellData.getValue().getEndDate()));
+        feeColumn.setCellValueFactory(cellData ->
+                new ReadOnlyObjectWrapper<>(cellData.getValue().getFee()));
+        enabledColumn.setCellValueFactory(cellData ->
+                cellData.getValue().enabledProperty());
+        statusColumn.setCellValueFactory(cellData ->
+                new ReadOnlyStringWrapper(cellData.getValue().getDerivedStatus()));
 
-        priceColumn.setCellFactory(column -> new TableCell<>() {
+        startDateColumn.setCellFactory(column -> createDateCell());
+        endDateColumn.setCellFactory(column -> createDateCell());
+        feeColumn.setCellFactory(column -> new TableCell<>() {
             @Override
-            protected void updateItem(Double price, boolean empty) {
-                super.updateItem(price, empty);
-                setText(empty || price == null ? null : VND_FORMATTER.format(price));
+            protected void updateItem(BigDecimal fee, boolean empty) {
+                super.updateItem(fee, empty);
+                setText(empty || fee == null
+                        ? null
+                        : fee.stripTrailingZeros().toPlainString() + " VND");
                 setAlignment(Pos.CENTER_RIGHT);
             }
         });
-
-        statusColumn.setCellFactory(column -> new TableCell<>() {
-            private final Label badge = new Label();
-
+        enabledColumn.setCellFactory(column -> new TableCell<>() {
             @Override
-            protected void updateItem(Boolean active, boolean empty) {
-                super.updateItem(active, empty);
-                if (empty || active == null) {
-                    setGraphic(null);
+            protected void updateItem(Boolean enabled, boolean empty) {
+                super.updateItem(enabled, empty);
+                if (empty || enabled == null) {
                     setText(null);
                     return;
                 }
-
-                badge.setText(active ? "Active" : "Inactive");
-                badge.getStyleClass().setAll(active ? "badge-active" : "badge-inactive");
-                setGraphic(badge);
-                setText(null);
+                setText(enabled ? "Enabled" : "Disabled");
             }
         });
-
-        actionsColumn.setCellFactory(column -> new TableCell<>() {
-            private final Button editButton = new Button("Edit");
-            private final Button toggleButton = new Button();
-            private final HBox buttons = new HBox(6.0, editButton, toggleButton);
-
-            {
-                editButton.getStyleClass().setAll("secondary-button");
-                editButton.setMinWidth(Region.USE_PREF_SIZE);
-                toggleButton.setText("Deactivate");
-                toggleButton.getStyleClass().setAll("secondary-button");
-                toggleButton.setMinWidth(Region.USE_PREF_SIZE);
-                toggleButton.setOnAction(event -> {
-                    MembershipPackage membershipPackage = getRowPackage();
-                    if (membershipPackage != null) {
-                        packageTable.getSelectionModel().select(membershipPackage);
-                        togglePackageStatus(membershipPackage);
-                    }
-                });
-                editButton.setOnAction(event -> {
-                    MembershipPackage membershipPackage = getRowPackage();
-                    if (membershipPackage != null) {
-                        packageTable.getSelectionModel().select(membershipPackage);
-                        openPackageDialog(membershipPackage);
-                    }
-                });
-            }
-
-            private MembershipPackage getRowPackage() {
-                return getTableRow() == null ? null : getTableRow().getItem();
-            }
-
+        statusColumn.setCellFactory(column -> new TableCell<>() {
+            private final Label badge = new Label();
             @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-                MembershipPackage membershipPackage =
-                        empty || getTableRow() == null ? null : getTableRow().getItem();
-                if (membershipPackage == null) {
+            protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                if (empty || status == null) {
                     setGraphic(null);
                     return;
                 }
-
-                boolean active = membershipPackage.isActive();
-                toggleButton.setText(active ? "Deactivate" : "Activate");
-                toggleButton.getStyleClass().setAll(active ? "secondary-button" : "success-button");
+                badge.setText(status);
+                badge.getStyleClass().setAll(
+                        "Active".equals(status) ? "badge-active"
+                                : "Expired".equals(status) ? "badge-expired" : "badge-inactive");
+                setGraphic(badge);
+            }
+        });
+        actionsColumn.setCellFactory(column -> new TableCell<>() {
+            private final Button renewButton = new Button("Renew");
+            private final Button toggleButton = new Button();
+            private final HBox buttons = new HBox(6.0, renewButton, toggleButton);
+            {
+                renewButton.getStyleClass().setAll("secondary-button");
+                toggleButton.getStyleClass().setAll("secondary-button");
+                renewButton.setOnAction(event -> {
+                    Membership membership = getTableRow().getItem();
+                    if (membership != null) {
+                        openMembershipDialog(getMember(membership.getMemberId()), true);
+                    }
+                });
+                toggleButton.setOnAction(event -> {
+                    Membership membership = getTableRow().getItem();
+                    if (membership != null) {
+                        membership.setEnabled(!membership.isEnabled());
+                        membershipTable.refresh();
+                        showBanner("Membership " + membership.getMembershipId()
+                                + (membership.isEnabled() ? " was enabled." : " was disabled."),
+                                "banner-success");
+                        applyFilters();
+                    }
+                });
+            }
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || getTableRow() == null || getTableRow().getItem() == null) {
+                    setGraphic(null);
+                    return;
+                }
+                Membership membership = getTableRow().getItem();
+                toggleButton.setText(membership.isEnabled() ? "Disable" : "Enable");
                 setGraphic(buttons);
             }
         });
     }
 
+    private TableCell<Membership, LocalDate> createDateCell() {
+        return new TableCell<>() {
+            @Override
+            protected void updateItem(LocalDate date, boolean empty) {
+                super.updateItem(date, empty);
+                setText(empty || date == null ? null : DATE_FORMATTER.format(date));
+            }
+        };
+    }
+
     private void bindTableData() {
-        filteredPackages = new FilteredList<>(packages, membershipPackage -> true);
-        SortedList<MembershipPackage> sortedPackages = new SortedList<>(filteredPackages);
-        sortedPackages.comparatorProperty().bind(packageTable.comparatorProperty());
-        packageTable.setItems(sortedPackages);
-        updatePackageCount();
+        filteredMemberships = new FilteredList<>(memberships, membership -> true);
+        SortedList<Membership> sortedMemberships = new SortedList<>(filteredMemberships);
+        sortedMemberships.comparatorProperty().bind(membershipTable.comparatorProperty());
+        membershipTable.setItems(sortedMemberships);
+        updateMembershipCount();
+    }
+
+    @FXML
+    private void handleCreateMembership() {
+        openMembershipDialog(null, false);
     }
 
     @FXML
@@ -206,137 +220,181 @@ public class MembershipManagementController {
         applyFilters();
     }
 
-    @FXML
-    private void handleAddPackage() {
-        openPackageDialog(null);
-    }
-
-    private void openPackageDialog(MembershipPackage packageToEdit) {
-        if (packages == null) {
-            showBanner("Membership package data is unavailable.", "banner-error");
-            return;
-        }
-
-        URL dialogResource = getClass().getResource("/views/frontdesk/MembershipFormDialog.fxml");
-        if (dialogResource == null) {
-            LOGGER.severe("MembershipFormDialog.fxml was not found.");
-            showBanner("Unable to open the Add Package form.", "banner-error");
-            return;
-        }
-        URL stylesheet = getClass().getResource("/css/app.css");
-        if (stylesheet == null) {
-            LOGGER.severe("app.css was not found.");
-            showBanner("Unable to open the Add Package form.", "banner-error");
-            return;
-        }
-
-        try {
-            FXMLLoader loader = new FXMLLoader(dialogResource);
-            Parent root = loader.load();
-
-            MembershipFormDialogController dialogController = loader.getController();
-            if (packageToEdit == null) {
-                dialogController.setupForAdd(packages);
-            } else {
-                dialogController.setupForEdit(packageToEdit, packages);
-            }
-
-            Stage dialogStage = new Stage();
-            dialogStage.initModality(Modality.APPLICATION_MODAL);
-            dialogStage.initOwner(packageTable.getScene().getWindow());
-            dialogStage.setTitle(packageToEdit == null
-                    ? "Add Membership Package"
-                    : "Edit Membership Package");
-            dialogStage.setResizable(false);
-
-            Scene scene = new Scene(root);
-            scene.getStylesheets().add(stylesheet.toExternalForm());
-
-            dialogStage.setScene(scene);
-            dialogStage.showAndWait();
-
-            if (dialogController.isSaved()) {
-                MembershipPackage savedPackage = dialogController.getResultPackage();
-                if (packageToEdit != null) {
-                    refreshFilteredPackages();
-                    packageTable.refresh();
-                }
-                showBanner("Membership package " + savedPackage.getPackageName()
-                        + (packageToEdit == null ? " was added." : " was updated."),
-                        "banner-success");
-            }
-        } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Failed to open MembershipFormDialog.fxml.", e);
-            showBanner(packageToEdit == null
-                    ? "Unable to open the Add Package form."
-                    : "Unable to open the Edit Package form.", "banner-error");
-        }
-    }
-
     private void applyFilters() {
-        refreshFilteredPackages();
-        if (filteredPackages.isEmpty()) {
-            showBanner("No membership packages matched the current search and filter.", "banner-warning");
+        if (filteredMemberships == null) {
+            return;
+        }
+        String query = searchField.getText() == null
+                ? ""
+                : searchField.getText().trim().toLowerCase(Locale.ROOT);
+        String selectedStatus = statusFilterComboBox.getValue();
+        filteredMemberships.setPredicate(membership -> {
+            String memberDisplay = getMemberDisplay(membership.getMemberId()).toLowerCase(Locale.ROOT);
+            boolean matchesSearch = query.isEmpty()
+                    || Integer.toString(membership.getMembershipId()).contains(query)
+                    || Integer.toString(membership.getMemberId()).contains(query)
+                    || memberDisplay.contains(query);
+            boolean matchesStatus = ALL_STATUSES.equals(selectedStatus)
+                    || membership.getDerivedStatus().equalsIgnoreCase(selectedStatus);
+            return matchesSearch && matchesStatus;
+        });
+        updateMembershipCount();
+        if (filteredMemberships.isEmpty()) {
+            showBanner("No memberships matched the current search and filter.", "banner-warning");
         } else {
             hideBanner();
         }
     }
 
-    private void refreshFilteredPackages() {
-        String query = searchField.getText() == null
-                ? ""
-                : searchField.getText().trim().toLowerCase(Locale.ROOT);
-        String selectedStatus = statusFilterComboBox.getValue();
-
-        filteredPackages.setPredicate(membershipPackage -> {
-            boolean matchesSearch = query.isEmpty()
-                    || containsIgnoreCase(membershipPackage.getPackageId(), query)
-                    || containsIgnoreCase(membershipPackage.getPackageName(), query);
-            boolean matchesStatus = ALL_STATUSES.equals(selectedStatus)
-                    || ("Active".equals(selectedStatus) && membershipPackage.isActive())
-                    || ("Inactive".equals(selectedStatus) && !membershipPackage.isActive());
-            return matchesSearch && matchesStatus;
-        });
-
-        updatePackageCount();
-    }
-
-    private void togglePackageStatus(MembershipPackage membershipPackage) {
-        if (membershipPackage.isActive()) {
-            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
-            confirmation.initOwner(packageTable.getScene().getWindow());
-            confirmation.setTitle("Deactivate Membership Package");
-            confirmation.setHeaderText("Deactivate " + membershipPackage.getPackageName() + "?");
-            confirmation.setContentText(
-                    "This package will no longer be available for new member assignments. "
-                            + "Existing members assigned to it will retain their current membership type.");
-
-            Optional<ButtonType> result = confirmation.showAndWait();
-            if (result.isEmpty() || result.get() != ButtonType.OK) {
-                return;
-            }
-
-            membershipPackage.setActive(false);
-            refreshFilteredPackages();
-            packageTable.refresh();
-            showBanner("Membership package " + membershipPackage.getPackageName()
-                    + " was deactivated. Existing members were not changed.",
-                    "banner-success");
+    private void openMembershipDialog(Member memberToRenew, boolean renewal) {
+        URL resource = getClass().getResource("/views/frontdesk/MembershipFormDialog.fxml");
+        URL stylesheet = getClass().getResource("/css/app.css");
+        if (resource == null || stylesheet == null) {
+            showBanner("Unable to open the membership form.", "banner-error");
             return;
         }
+        try {
+            FXMLLoader loader = new FXMLLoader(resource);
+            Parent root = loader.load();
+            MembershipFormDialogController controller = loader.getController();
+            int nextMembershipId = generateNextMembershipId();
+            int nextPaymentId = generateNextPaymentId();
+            if (renewal) {
+                controller.setupForRenew(memberToRenew, members, memberships, nextMembershipId, nextPaymentId);
+            } else {
+                controller.setupForCreate(members, memberships, nextMembershipId, nextPaymentId);
+            }
 
-        membershipPackage.setActive(true);
-        refreshFilteredPackages();
-        packageTable.refresh();
-        showBanner("Membership package " + membershipPackage.getPackageName()
-                + " was activated and is available for new member assignments.",
-                "banner-success");
+            Stage dialogStage = new Stage();
+            dialogStage.initModality(Modality.APPLICATION_MODAL);
+            Window owner = membershipTable.getScene().getWindow();
+            dialogStage.initOwner(owner);
+            dialogStage.setTitle(renewal ? "Renew Membership" : "Create Membership");
+            Scene scene = new Scene(root);
+            scene.getStylesheets().add(stylesheet.toExternalForm());
+            dialogStage.setScene(scene);
+            sizeAndCenterDialog(dialogStage, owner);
+            dialogStage.showAndWait();
+
+            if (controller.isSaved()) {
+                Membership createdMembership = Objects.requireNonNull(
+                        controller.getResultMembership(),
+                        "Saved membership result must not be null.");
+                PaymentRecord createdPayment = Objects.requireNonNull(
+                        controller.getResultPayment(),
+                        "Saved payment result must not be null.");
+                memberships.add(createdMembership);
+                paymentRecords.add(createdPayment);
+                membershipTable.refresh();
+                applyFilters();
+                showBanner(renewal
+                                ? "Membership renewed and payment recorded successfully."
+                                : "Membership created and payment recorded successfully.",
+                        "banner-success");
+                openReceiptDialog(createdMembership, createdPayment);
+            }
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to open membership form.", e);
+            showBanner("Unable to open the membership form.", "banner-error");
+        }
     }
 
-    private void updatePackageCount() {
-        int shown = filteredPackages == null ? 0 : filteredPackages.size();
-        int total = packages == null ? 0 : packages.size();
-        packageCountLabel.setText("Showing " + shown + " of " + total + " packages");
+    private void openReceiptDialog(Membership membership, PaymentRecord payment) {
+        URL dialogResource = getClass().getResource("/views/frontdesk/PaymentDetailsDialog.fxml");
+        URL stylesheet = getClass().getResource("/css/app.css");
+        if (dialogResource == null || stylesheet == null) {
+            return;
+        }
+        Member member = getMember(membership.getMemberId());
+        String memberName = member != null
+                ? member.getFullName()
+                : "Member " + membership.getMemberId();
+        try {
+            FXMLLoader loader = new FXMLLoader(dialogResource);
+            Parent root = loader.load();
+            PaymentDetailsDialogController dialogController = loader.getController();
+            dialogController.setPayment(payment, memberName);
+
+            Stage dialogStage = new Stage();
+            dialogStage.initModality(Modality.APPLICATION_MODAL);
+            dialogStage.initOwner(membershipTable.getScene().getWindow());
+            dialogStage.setTitle("Payment Receipt");
+            dialogStage.setResizable(false);
+            Scene scene = new Scene(root);
+            scene.getStylesheets().add(stylesheet.toExternalForm());
+            dialogStage.setScene(scene);
+            dialogStage.showAndWait();
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to open PaymentDetailsDialog.fxml.", e);
+        }
+    }
+
+    private static void sizeAndCenterDialog(Stage dialogStage, Window owner) {
+        Rectangle2D ownerBounds = new Rectangle2D(
+                owner.getX(), owner.getY(), owner.getWidth(), owner.getHeight());
+        Rectangle2D screenBounds = Screen.getScreensForRectangle(
+                        ownerBounds.getMinX(),
+                        ownerBounds.getMinY(),
+                        ownerBounds.getWidth(),
+                        ownerBounds.getHeight())
+                .stream()
+                .findFirst()
+                .orElse(Screen.getPrimary())
+                .getVisualBounds();
+        double width = Math.min(600.0, screenBounds.getWidth() - 32.0);
+        double height = Math.min(720.0, screenBounds.getHeight() - 32.0);
+        dialogStage.setMinWidth(Math.min(520.0, width));
+        dialogStage.setMinHeight(Math.min(600.0, height));
+        dialogStage.setWidth(width);
+        dialogStage.setHeight(height);
+        dialogStage.setResizable(true);
+        dialogStage.setOnShown(event -> {
+            double x = owner.getX() + (owner.getWidth() - dialogStage.getWidth()) / 2.0;
+            double y = owner.getY() + (owner.getHeight() - dialogStage.getHeight()) / 2.0;
+            dialogStage.setX(Math.max(
+                    screenBounds.getMinX(),
+                    Math.min(x, screenBounds.getMaxX() - dialogStage.getWidth())));
+            dialogStage.setY(Math.max(
+                    screenBounds.getMinY(),
+                    Math.min(y, screenBounds.getMaxY() - dialogStage.getHeight())));
+        });
+    }
+
+    private int generateNextMembershipId() {
+        int maxId = 1000;
+        for (Membership membership : memberships) {
+            maxId = Math.max(maxId, membership.getMembershipId());
+        }
+        return maxId + 1;
+    }
+
+    private int generateNextPaymentId() {
+        return paymentRecords.stream()
+                .mapToInt(PaymentRecord::paymentId)
+                .max()
+                .orElse(1000) + 1;
+    }
+
+    private Member getMember(int memberId) {
+        for (Member member : members) {
+            if (member.getMemberId() == memberId) {
+                return member;
+            }
+        }
+        return null;
+    }
+
+    private String getMemberDisplay(int memberId) {
+        Member member = getMember(memberId);
+        return member == null
+                ? Integer.toString(memberId)
+                : member.getMemberId() + " - " + member.getFullName();
+    }
+
+    private void updateMembershipCount() {
+        int shown = filteredMemberships == null ? 0 : filteredMemberships.size();
+        int total = memberships == null ? 0 : memberships.size();
+        membershipCountLabel.setText("Showing " + shown + " of " + total + " memberships");
     }
 
     private void showBanner(String message, String styleClass) {
@@ -350,9 +408,5 @@ public class MembershipManagementController {
         feedbackBanner.setText("");
         feedbackBanner.setManaged(false);
         feedbackBanner.setVisible(false);
-    }
-
-    private boolean containsIgnoreCase(String value, String query) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 }
