@@ -2,7 +2,6 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
@@ -25,7 +24,7 @@
     <VBox spacing="3.0">
         <Label fx:id="dialogTitleLabel" text="Create Membership" styleClass="page-title"/>
         <Label fx:id="dialogSubtitleLabel"
-               text="Create a membership for a member."
+               text="Enter membership dates and fee, confirm external payment, and save."
                wrapText="true"
                styleClass="page-subtitle"/>
     </VBox>
@@ -71,7 +70,11 @@
                                    promptText="e.g. 300000"
                                    styleClass="input-field"/>
                     </VBox>
-                    <CheckBox fx:id="enabledCheckBox" text="Enable Membership"/>
+                    <Label fx:id="paymentSummaryLabel"
+                           text="Amount to collect externally: 0 VND"
+                           maxWidth="Infinity"
+                           wrapText="true"
+                           styleClass="banner-info"/>
                 </VBox>
             </VBox>
         </content>
@@ -86,13 +89,9 @@
            styleClass="validation-message"/>
 
     <HBox alignment="CENTER_RIGHT" spacing="10.0">
-        <Button text="Cancel"
-                minWidth="100.0"
-                onAction="#handleCancel"
-                styleClass="secondary-button"/>
+        <Button text="Cancel" onAction="#handleCancel" styleClass="secondary-button"/>
         <Button fx:id="saveButton"
-                text="Create Membership"
-                minWidth="170.0"
+                text="Payment received — Create Membership"
                 onAction="#handleSave"
                 styleClass="action-primary-button"/>
     </HBox>

@@ -1,18 +1,21 @@
 package com.gym.app.controllers;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
+import java.util.Locale;
 import java.util.Objects;
 
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
+import com.gym.app.models.PaymentRecord;
 
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -26,6 +29,8 @@ public class MembershipFormDialogController {
 
     private static final DateTimeFormatter DATE_FORMATTER =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final NumberFormat VND_FORMATTER =
+            NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
 
     @FXML private Label dialogTitleLabel;
     @FXML private Label dialogSubtitleLabel;
@@ -34,12 +39,14 @@ public class MembershipFormDialogController {
     @FXML private DatePicker startDatePicker;
     @FXML private DatePicker endDatePicker;
     @FXML private TextField feeField;
-    @FXML private CheckBox enabledCheckBox;
+    @FXML private Label paymentSummaryLabel;
     @FXML private Label validationLabel;
     @FXML private Button saveButton;
 
     private ObservableList<Membership> memberships;
+    private int nextPaymentId;
     private Membership resultMembership;
+    private PaymentRecord resultPayment;
     private boolean saved;
 
     @FXML
@@ -49,15 +56,17 @@ public class MembershipFormDialogController {
         endDatePicker.setConverter(dateConverter);
         feeField.setTextFormatter(new TextFormatter<>(
                 change -> isValidFeeInput(change.getControlNewText()) ? change : null));
+        feeField.textProperty().addListener((obs, oldVal, newVal) -> updatePaymentSummary(newVal));
     }
 
     public void setupForCreate(ObservableList<Member> members,
                                ObservableList<Membership> sharedMemberships,
-                               int nextMembershipId) {
-        setup(members, sharedMemberships, nextMembershipId);
+                               int nextMembershipId,
+                               int nextPaymentId) {
+        setup(members, sharedMemberships, nextMembershipId, nextPaymentId);
         dialogTitleLabel.setText("Create Membership");
-        dialogSubtitleLabel.setText("Create a membership for a member.");
-        saveButton.setText("Create Membership");
+        dialogSubtitleLabel.setText("Enter membership dates and fee, verify external payment, and save.");
+        saveButton.setText("Payment received — Create Membership");
         memberComboBox.setDisable(false);
         startDatePicker.setValue(LocalDate.now());
         endDatePicker.setValue(LocalDate.now().plusMonths(1));
@@ -66,11 +75,12 @@ public class MembershipFormDialogController {
     public void setupForRenew(Member member,
                               ObservableList<Member> members,
                               ObservableList<Membership> sharedMemberships,
-                              int nextMembershipId) {
-        setup(members, sharedMemberships, nextMembershipId);
+                              int nextMembershipId,
+                              int nextPaymentId) {
+        setup(members, sharedMemberships, nextMembershipId, nextPaymentId);
         dialogTitleLabel.setText("Renew Membership");
-        dialogSubtitleLabel.setText("Create a new membership record for the selected member.");
-        saveButton.setText("Renew Membership");
+        dialogSubtitleLabel.setText("Verify external renewal payment and create the new membership period.");
+        saveButton.setText("Payment received — Renew Membership");
         memberComboBox.setValue(member);
         memberComboBox.setDisable(true);
 
@@ -87,9 +97,12 @@ public class MembershipFormDialogController {
 
     private void setup(ObservableList<Member> members,
                        ObservableList<Membership> sharedMemberships,
-                       int nextMembershipId) {
+                       int nextMembershipId,
+                       int nextPaymentId) {
         memberships = Objects.requireNonNull(sharedMemberships, "Membership data must not be null.");
+        this.nextPaymentId = nextPaymentId;
         resultMembership = null;
+        resultPayment = null;
         saved = false;
         membershipIdField.setText(Integer.toString(nextMembershipId));
         memberComboBox.setItems(members);
@@ -97,7 +110,7 @@ public class MembershipFormDialogController {
         memberComboBox.setCellFactory(list -> new MemberListCell());
         memberComboBox.setValue(null);
         feeField.setText("0");
-        enabledCheckBox.setSelected(true);
+        updatePaymentSummary("0");
         hideValidation();
     }
 
@@ -152,13 +165,19 @@ public class MembershipFormDialogController {
             }
         }
 
+        int createdMembershipId = Integer.parseInt(membershipIdField.getText());
         resultMembership = new Membership(
-                Integer.parseInt(membershipIdField.getText()),
+                createdMembershipId,
                 member.getMemberId(),
                 startDate,
                 endDate,
                 fee,
-                enabledCheckBox.isSelected());
+                true);
+        resultPayment = new PaymentRecord(
+                nextPaymentId,
+                createdMembershipId,
+                fee,
+                LocalDateTime.now().withNano(0));
         saved = true;
         closeDialog();
     }
@@ -167,6 +186,7 @@ public class MembershipFormDialogController {
     private void handleCancel() {
         saved = false;
         resultMembership = null;
+        resultPayment = null;
         closeDialog();
     }
 
@@ -176,6 +196,26 @@ public class MembershipFormDialogController {
 
     public Membership getResultMembership() {
         return resultMembership;
+    }
+
+    public PaymentRecord getResultPayment() {
+        return resultPayment;
+    }
+
+    private void updatePaymentSummary(String rawFee) {
+        if (paymentSummaryLabel == null) {
+            return;
+        }
+        String text = rawFee == null ? "" : rawFee.trim();
+        if (text.isEmpty() || !isValidFeeInput(text)) {
+            paymentSummaryLabel.setText("Amount to collect externally: -");
+            return;
+        }
+        BigDecimal amount = new BigDecimal(text);
+        String formatted = VND_FORMATTER.format(amount) + " VND";
+        paymentSummaryLabel.setText(amount.signum() == 0
+                ? "Amount to collect externally: 0 VND (a 0 VND payment record will be saved)"
+                : "Amount to collect externally: " + formatted);
     }
 
     private void showValidation(String message) {

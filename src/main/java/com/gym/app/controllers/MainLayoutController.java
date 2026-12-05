@@ -63,7 +63,7 @@ public class MainLayoutController {
                 "Membership Management placeholder (Use Case: Manage Memberships)."),
         PAYMENTS(
                 "Payments",
-                "Record membership payments, inspect receipts, and track payment history",
+                "Inspect payment history and view or provide on-screen receipts",
                 "/views/frontdesk/PaymentManagementView.fxml",
                 Role.STAFF,
                 "Payments placeholder (Use Case: Manage Payments)."),
@@ -377,7 +377,7 @@ public class MainLayoutController {
             if (controller instanceof MemberManagementController memberController) {
                 memberController.setSharedData(members);
             } else if (controller instanceof MembershipManagementController membershipController) {
-                membershipController.setSharedData(members, memberships);
+                membershipController.setSharedData(members, memberships, paymentRecords);
             } else if (controller instanceof CheckInController checkInController) {
                 checkInController.setSharedData(members, memberships, checkInRecords);
             } else if (controller instanceof PaymentManagementController paymentController) {
@@ -530,14 +530,34 @@ public class MainLayoutController {
         paymentRecords.setAll(
                 new PaymentRecord(
                         1001,
-                        10003,
-                        BigDecimal.valueOf(810_000),
-                        LocalDateTime.now().minusDays(2).withNano(0)),
+                        10001,
+                        BigDecimal.valueOf(2_880_000),
+                        LocalDateTime.now().minusMonths(2).withNano(0)),
                 new PaymentRecord(
                         1002,
+                        10002,
+                        BigDecimal.valueOf(300_000),
+                        LocalDateTime.now().minusMonths(1).withNano(0)),
+                new PaymentRecord(
+                        1003,
+                        10003,
+                        BigDecimal.valueOf(810_000),
+                        LocalDateTime.now().minusMonths(2).withNano(0)),
+                new PaymentRecord(
+                        1004,
                         10004,
                         BigDecimal.valueOf(5_000_000),
-                        LocalDateTime.now().minusDays(1).withNano(0)));
+                        LocalDateTime.now().minusMonths(1).withNano(0)),
+                new PaymentRecord(
+                        1005,
+                        10005,
+                        BigDecimal.valueOf(300_000),
+                        LocalDateTime.now().minusMonths(2).withNano(0)),
+                new PaymentRecord(
+                        1006,
+                        10006,
+                        BigDecimal.valueOf(810_000),
+                        LocalDateTime.now().minusDays(10).withNano(0)));
     }
 
     private String extractInitials(String displayName) {

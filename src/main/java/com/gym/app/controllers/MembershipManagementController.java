@@ -12,6 +12,7 @@ import java.util.logging.Logger;
 
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
+import com.gym.app.models.PaymentRecord;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -40,25 +41,36 @@ import javafx.stage.Window;
 public class MembershipManagementController {
 
     private static final Logger LOGGER = Logger.getLogger(MembershipManagementController.class.getName());
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final String ALL_STATUSES = "All";
+    private static final DateTimeFormatter DATE_FORMA
 
-    @FXML private TextField searchField;
-    @FXML private ComboBox<String> statusFilterComboBox;
-    @FXML private Label feedbackBanner;
-    @FXML private Label membershipCountLabel;
-    @FXML private TableView<Membership> membershipTable;
-    @FXML private TableColumn<Membership, Integer> membershipIdColumn;
-    @FXML private TableColumn<Membership, String> memberColumn;
-    @FXML private TableColumn<Membership, LocalDate> startDateColumn;
-    @FXML private TableColumn<Membership, LocalDate> endDateColumn;
-    @FXML private TableColumn<Membership, BigDecimal> feeColumn;
-    @FXML private TableColumn<Membership, Boolean> enabledColumn;
+    @FXML
+    private TextField searchField;
+    @FXML
+    private ComboBox<String> statusFilterComboBox;
+    @FXML
+    private Label feedbackBanner;
+    @FXML
+    private Label membershipCountLabel;
+    @FXML
+    private TableView<Membership> membershipTable;
+    @FXML
+    private TableColumn<Membership, Integer> membershipIdColumn;
+    @FXML
+    private TableColumn<Membership, String> memberColumn;
+    @FXML
+    private TableColumn<Membership, LocalDate> startDateColumn;
+    @FXML
+    private TableColumn<Membership, LocalDate> endDateColumn;
+    @FXML
+    private TableColumn<Membership, BigDecimal> feeColumn;
+    @FXML
+    private TableColumn<Membership, Boolean> enabledColumn;
     @FXML private TableColumn<Membership, String> statusColumn;
     @FXML private TableColumn<Membership, Void> actionsColumn;
 
     private ObservableList<Member> members;
     private ObservableList<Membership> memberships;
+    private ObservableList<PaymentRecord> paymentRecords;
     private FilteredList<Membership> filteredMemberships;
 
     @FXML
@@ -66,13 +78,16 @@ public class MembershipManagementController {
         statusFilterComboBox.getItems().setAll(ALL_STATUSES, "Active", "Expired", "Inactive");
         statusFilterComboBox.setValue(ALL_STATUSES);
         setupTableColumns();
-        membershipTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-    }
+        m
 
+    
+            
     public void setSharedData(ObservableList<Member> sharedMembers,
-                              ObservableList<Membership> sharedMemberships) {
+                              ObservableList<Membership> sharedMemberships,
+                              ObservableList<PaymentRecord> sharedPaymentRecords) {
         members = Objects.requireNonNull(sharedMembers, "Shared members must not be null.");
         memberships = Objects.requireNonNull(sharedMemberships, "Shared memberships must not be null.");
+        paymentRecords = Objects.requireNonNull(sharedPaymentRecords, "Shared payment records must not be null.");
         bindTableData();
     }
 
@@ -242,11 +257,12 @@ public class MembershipManagementController {
             FXMLLoader loader = new FXMLLoader(resource);
             Parent root = loader.load();
             MembershipFormDialogController controller = loader.getController();
-            int nextId = generateNextMembershipId();
+            int nextMembershipId = generateNextMembershipId();
+            int nextPaymentId = generateNextPaymentId();
             if (renewal) {
-                controller.setupForRenew(memberToRenew, members, memberships, nextId);
+                controller.setupForRenew(memberToRenew, members, memberships, nextMembershipId, nextPaymentId);
             } else {
-                controller.setupForCreate(members, memberships, nextId);
+                controller.setupForCreate(members, memberships, nextMembershipId, nextPaymentId);
             }
 
             Stage dialogStage = new Stage();
@@ -260,18 +276,52 @@ public class MembershipManagementController {
             sizeAndCenterDialog(dialogStage, owner);
             dialogStage.showAndWait();
 
-            if (controller.isSaved()) {
-                memberships.add(controller.getResultMembership());
+                        ed()) {
+                        edMembership = controller.getResultMembership();
+                PaymentRecord createdPayment = controller.getResultPayment();
+                memberships.add(createdMembership);
+                paymentRecords.add(createdPayment);
                 membershipTable.refresh();
                 applyFilters();
                 showBanner(renewal
-                                ? "Membership renewed successfully."
-                                : "Membership created successfully.",
+                                ? "Membership renewed and payment recorded successfully."
+                                : "Membership created and payment recorded successfully.",
                         "banner-success");
+                openReceiptDialog(createdMembership, createdPayment);
             }
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Failed to open membership form.", e);
             showBanner("Unable to open the membership form.", "banner-error");
+        }
+    }
+
+    private void openReceiptDialog(Membership membership, PaymentRecord payment) {
+        URL dialogResource = getClass().getResource("/views/frontdesk/PaymentDetailsDialog.fxml");
+        URL stylesheet = getClass().getResource("/css/app.css");
+        if (dialogResource == null || stylesheet == null) {
+            return;
+        }
+        Member member = getMember(membership.getMemberId());
+        String memberName = member != null
+                ? member.getFullName()
+                : "Member " + membership.getMemberId();
+        try {
+            FXMLLoader loader = new FXMLLoader(dialogResource);
+            Parent root = loader.load();
+            PaymentDetailsDialogController dialogController = loader.getController();
+            dialogController.setPayment(payment, memberName);
+
+            Stage dialogStage = new Stage();
+            dialogStage.initModality(Modality.APPLICATION_MODAL);
+            dialogStage.initOwner(membershipTable.getScene().getWindow());
+            dialogStage.setTitle("Payment Receipt");
+            dialogStage.setResizable(false);
+            Scene scene = new Scene(root);
+            scene.getStylesheets().add(stylesheet.toExternalForm());
+            dialogStage.setScene(scene);
+            dialogStage.showAndWait();
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to open PaymentDetailsDialog.fxml.", e);
         }
     }
 
@@ -287,10 +337,9 @@ public class MembershipManagementController {
                 .findFirst()
                 .orElse(Screen.getPrimary())
                 .getVisualBounds();
-        double width = Math.min(600.0, screenBounds.getWidth() - 32.0);
-        double height = Math.min(720.0, screenBounds.getHeight() - 32.0);
+        double width = Math.min(600.0,
 
-        dialogStage.setMinWidth(Math.min(520.0, width));
+    age.setMinWidth(Math.min(520.0, width));
         dialogStage.setMinHeight(Math.min(600.0, height));
         dialogStage.setWidth(width);
         dialogStage.setHeight(height);
@@ -313,6 +362,13 @@ public class MembershipManagementController {
             maxId = Math.max(maxId, membership.getMembershipId());
         }
         return maxId + 1;
+    }
+
+    private int generateNextPaymentId() {
+        return paymentRecords.stream()
+                .mapToInt(PaymentRecord::paymentId)
+                .max()
+                .orElse(1000) + 1;
     }
 
     private Member getMember(int memberId) {

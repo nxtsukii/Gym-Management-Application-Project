@@ -3,70 +3,31 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.gym.app.controllers.PaymentManagementController"
-      spacing="14.0">
-    <VBox spacing="10.0" styleClass="card">
-        <HBox alignment="CENTER_LEFT" spacing="10.0">
-            <Label text="Unpaid Memberships" styleClass="card-title"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Label text="Record the full membership fee to mark it Paid."
-                   styleClass="card-subtitle"/>
-        </HBox>
+      spacing="16.0">
 
-        <TableView fx:id="unpaidMembershipTable"
-                   prefHeight="250.0"
-                   minHeight="180.0"
-                   minWidth="0.0"
-                   maxWidth="Infinity">
+    <VBox spacing="12.0" VBox.vgrow="ALWAYS" styleClass="card">
+        <Label text="Payment History &amp; Receipts" styleClass="card-title"/>
+
+        <TableView fx:id="paymentTable" VBox.vgrow="ALWAYS">
             <columns>
-                <TableColumn fx:id="unpaidMembershipIdColumn"
-                             text="Membership ID" minWidth="115.0" prefWidth="145.0"/>
-                <TableColumn fx:id="unpaidMemberNameColumn"
-                             text="Member Name" minWidth="150.0" prefWidth="220.0"/>
-                <TableColumn fx:id="unpaidFeeColumn"
-                             text="Membership Fee" minWidth="130.0" prefWidth="170.0"/>
-                <TableColumn fx:id="recordPaymentColumn"
-                             text="Action" minWidth="145.0" prefWidth="160.0"/>
+                <TableColumn fx:id="paymentIdColumn" text="Payment ID"
+                             minWidth="105.0" prefWidth="120.0"/>
+                <TableColumn fx:id="paymentMembershipIdColumn" text="Membership ID"
+                             minWidth="115.0" prefWidth="135.0"/>
+                <TableColumn fx:id="paymentAmountColumn" text="Amount"
+                             minWidth="140.0" prefWidth="165.0"/>
+                <TableColumn fx:id="paymentPaidAtColumn" text="Paid At"
+                             minWidth="170.0" prefWidth="195.0"/>
+                <TableColumn fx:id="paymentActionsColumn" text="Receipt"
+                             minWidth="135.0" prefWidth="150.0"/>
             </columns>
             <placeholder>
-                <Label text="All memberships have recorded payments."
-                       styleClass="card-subtitle"/>
-            </placeholder>
-        </TableView>
-    </VBox>
-
-    <VBox spacing="10.0" styleClass="card">
-        <HBox alignment="CENTER_LEFT" spacing="10.0">
-            <Label text="Payment History" styleClass="card-title"/>
-            <Region HBox.hgrow="ALWAYS"/>
-        </HBox>
-
-        <TableView fx:id="paymentTable"
-                   prefHeight="270.0"
-                   minHeight="180.0"
-                   minWidth="0.0"
-                   maxWidth="Infinity">
-            <columns>
-                <TableColumn fx:id="paymentIdColumn"
-                             text="Payment ID" minWidth="100.0" prefWidth="125.0"/>
-                <TableColumn fx:id="paymentMembershipIdColumn"
-                             text="Membership ID" minWidth="120.0" prefWidth="150.0"/>
-                <TableColumn fx:id="paymentAmountColumn"
-                             text="Amount" minWidth="120.0" prefWidth="160.0"/>
-                <TableColumn fx:id="paymentPaidAtColumn"
-                             text="Paid At" minWidth="155.0" prefWidth="190.0"/>
-                <TableColumn fx:id="paymentActionsColumn"
-                             text="Receipt" minWidth="130.0" prefWidth="150.0"/>
-            </columns>
-            <placeholder>
-                <Label text="No payments have been recorded."
-                       styleClass="card-subtitle"/>
+                <Label text="No payment records found." styleClass="card-subtitle"/>
             </placeholder>
         </TableView>
     </VBox>
