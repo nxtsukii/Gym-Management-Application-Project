@@ -8,6 +8,8 @@ import java.util.Optional;
 public interface MemberRepository {
     Member create(String fullName, String phone, String email) throws SQLException;
 
+    List<Member> findAll() throws SQLException;
+
     Optional<Member> findById(long memberId) throws SQLException;
 
     List<Member> searchByText(String searchText) throws SQLException;

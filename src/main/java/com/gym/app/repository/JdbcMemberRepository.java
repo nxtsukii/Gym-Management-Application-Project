@@ -50,6 +50,20 @@ public final class JdbcMemberRepository implements MemberRepository {
     }
 
     @Override
+    public List<Member> findAll() throws SQLException {
+        String sql = "SELECT " + MEMBER_COLUMNS + " FROM members ORDER BY member_id";
+        try (Connection connection = databaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet results = statement.executeQuery()) {
+            List<Member> members = new ArrayList<>();
+            while (results.next()) {
+                members.add(mapMember(results));
+            }
+            return List.copyOf(members);
+        }
+    }
+
+    @Override
     public Optional<Member> findById(long memberId) throws SQLException {
         if (memberId <= 0) {
             throw new IllegalArgumentException("Member ID must be positive.");

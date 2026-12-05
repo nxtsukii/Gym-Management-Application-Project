@@ -25,6 +25,28 @@ public final class JdbcAttendanceRepository implements AttendanceRepository {
     }
 
     @Override
+    public List<Attendance> findAll() throws SQLException {
+        String sql = "SELECT attendance_id, membership_id, checkin_at"
+                + " FROM attendance ORDER BY checkin_at DESC, attendance_id DESC";
+        try (Connection connection = databaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet results = statement.executeQuery()) {
+            List<Attendance> attendance = new ArrayList<>();
+            while (results.next()) {
+                Timestamp checkinAt = results.getTimestamp("checkin_at");
+                if (checkinAt == null) {
+                    throw new SQLException("Attendance check-in time must not be null.");
+                }
+                attendance.add(new Attendance(
+                        results.getLong("attendance_id"),
+                        results.getLong("membership_id"),
+                        checkinAt.toLocalDateTime()));
+            }
+            return List.copyOf(attendance);
+        }
+    }
+
+    @Override
     public Attendance checkIn(long membershipId, LocalDateTime checkinAt) throws SQLException {
         if (membershipId <= 0) {
             throw new IllegalArgumentException("Membership ID must be positive.");

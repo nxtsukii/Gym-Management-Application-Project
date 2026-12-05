@@ -46,6 +46,7 @@ class JdbcAttendanceRepositoryIntegrationTest {
         assertEquals(nextDate.atTime(9, 0), nextDay.checkinAt());
         assertEquals(2, countAttendance(membership.membershipId()));
         assertEquals(first.checkinAt(), findCheckIn(first.attendanceId()));
+        assertTrue(new CheckInService(repository).findAllCheckIns().contains(first));
     }
 
     @Test

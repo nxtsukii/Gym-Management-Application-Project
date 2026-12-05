@@ -1,10 +1,8 @@
 package com.gym.app.controllers;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.net.URL;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.sql.SQLException;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
@@ -12,10 +10,19 @@ import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import com.gym.app.database.DatabaseConnection;
 import com.gym.app.models.CheckInRecord;
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
 import com.gym.app.models.PaymentRecord;
+import com.gym.app.repository.JdbcAttendanceRepository;
+import com.gym.app.repository.JdbcMemberRepository;
+import com.gym.app.repository.JdbcMembershipRepository;
+import com.gym.app.repository.JdbcPaymentRepository;
+import com.gym.app.services.CheckInService;
+import com.gym.app.services.MemberService;
+import com.gym.app.services.MembershipService;
+import com.gym.app.services.PaymentService;
 import com.gym.app.utils.AlertUtil;
 import com.gym.app.utils.SessionContext;
 import com.gym.app.utils.SessionContext.Role;
@@ -188,6 +195,10 @@ public class MainLayoutController {
     private final ObservableList<Membership> memberships = FXCollections.observableArrayList();
     private final ObservableList<PaymentRecord> paymentRecords = FXCollections.observableArrayList();
 
+    private MemberService memberService;
+    private MembershipService membershipService;
+    private PaymentService paymentService;
+    private CheckInService checkInService;
     private AppRoute currentRoute;
     private boolean loggingOut;
 
@@ -203,11 +214,41 @@ public class MainLayoutController {
         registerRouteButtons();
         bindUserIdentityHeader();
         applyRoleBasedNavigation();
-        loadSampleData();
+        try {
+            initializeServicesAndLoadData();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Unable to load application data from the database.", e);
+            contentArea.getChildren().setAll(createErrorCard(
+                    "Database Unavailable",
+                    "Unable to load application data: " + e.getMessage()));
+            return;
+        }
 
         // Land on default workspace route based on authenticated role
         AppRoute defaultRoute = SessionContext.isOwner() ? AppRoute.DASHBOARD : AppRoute.MEMBERS;
         navigateTo(defaultRoute);
+    }
+
+    private void initializeServicesAndLoadData() throws SQLException {
+        DatabaseConnection databaseConnection = new DatabaseConnection();
+        memberService = new MemberService(new JdbcMemberRepository(databaseConnection));
+        membershipService = new MembershipService(
+                new JdbcMembershipRepository(databaseConnection));
+        paymentService = new PaymentService(new JdbcPaymentRepository(databaseConnection));
+        checkInService = new CheckInService(new JdbcAttendanceRepository(databaseConnection));
+
+        members.setAll(memberService.findAllMembers().stream()
+                .map(DatabaseModelMapper::toUi)
+                .toList());
+        memberships.setAll(membershipService.findAllMemberships().stream()
+                .map(DatabaseModelMapper::toUi)
+                .toList());
+        paymentRecords.setAll(paymentService.findAllPayments().stream()
+                .map(DatabaseModelMapper::toUi)
+                .toList());
+        checkInRecords.setAll(checkInService.findAllCheckIns().stream()
+                .map(DatabaseModelMapper::toUi)
+                .toList());
     }
 
     private void registerRouteButtons() {
@@ -375,11 +416,13 @@ public class MainLayoutController {
             // Inject shared front-desk state into active sub-controllers
             Object controller = loader.getController();
             if (controller instanceof MemberManagementController memberController) {
-                memberController.setSharedData(members);
+                memberController.setSharedData(members, memberService);
             } else if (controller instanceof MembershipManagementController membershipController) {
-                membershipController.setSharedData(members, memberships, paymentRecords);
+                membershipController.setSharedData(
+                        members, memberships, paymentRecords, membershipService, paymentService);
             } else if (controller instanceof CheckInController checkInController) {
-                checkInController.setSharedData(members, memberships, checkInRecords);
+                checkInController.setSharedData(
+                        members, memberships, checkInRecords, checkInService);
             } else if (controller instanceof PaymentManagementController paymentController) {
                 paymentController.setSharedData(members, memberships, paymentRecords);
             } else if (controller instanceof DashboardController dashboardController) {
@@ -490,76 +533,7 @@ public class MainLayoutController {
         }
     }
 
-    // Helpers & Shared Demo Data
-    private void loadSampleData() {
-        members.setAll(
-                new Member(1001, "Nguyen Minh Anh", "0901234567", "anh.nguyen@email.com",
-                        LocalDateTime.now().minusMonths(8)),
-                new Member(1002, "Tran Quoc Bao", "0912345678", "bao.tran@email.com",
-                        LocalDateTime.now().minusMonths(3)),
-                new Member(1003, "Le Thu Ha", "0923456789", "ha.le@email.com",
-                        LocalDateTime.now().minusMonths(12)),
-                new Member(1004, "Pham Duc Huy", "0934567890", "huy.pham@email.com",
-                        LocalDateTime.now().minusMonths(5)),
-                new Member(1005, "Vo Khanh Linh", "0945678901", "linh.vo@email.com",
-                        LocalDateTime.now().minusMonths(4)),
-                new Member(1006, "Do Hoang Nam", "0956789012", "nam.do@email.com",
-                        LocalDateTime.now().minusMonths(2)));
-
-        LocalDate today = LocalDate.now();
-        memberships.setAll(
-                new Membership(10001, 1001, today.minusMonths(2), today.plusMonths(8),
-                        BigDecimal.valueOf(2_880_000), true),
-                new Membership(10002, 1002, today.minusMonths(1), today.plusDays(18),
-                        BigDecimal.valueOf(300_000), true),
-                new Membership(10003, 1003, today.minusMonths(2), today.minusDays(12),
-                        BigDecimal.valueOf(810_000), true),
-                new Membership(10004, 1004, today.minusMonths(1), today.plusMonths(5),
-                        BigDecimal.valueOf(5_000_000), true),
-                new Membership(10005, 1005, today.minusMonths(2), today.minusDays(45),
-                        BigDecimal.valueOf(300_000), false),
-                new Membership(10006, 1006, today.minusDays(10), today.plusMonths(2),
-                        BigDecimal.valueOf(810_000), true));
-
-        LocalDateTime todayDateTime = LocalDateTime.now();
-        checkInRecords.setAll(
-                new CheckInRecord(1, 10001, todayDateTime.withHour(7).withMinute(45).withSecond(0).withNano(0)),
-                new CheckInRecord(2, 10004, todayDateTime.withHour(8).withMinute(20).withSecond(0).withNano(0)),
-                new CheckInRecord(3, 10002, todayDateTime.withHour(9).withMinute(5).withSecond(0).withNano(0)));
-
-        paymentRecords.setAll(
-                new PaymentRecord(
-                        1001,
-                        10001,
-                        BigDecimal.valueOf(2_880_000),
-                        LocalDateTime.now().minusMonths(2).withNano(0)),
-                new PaymentRecord(
-                        1002,
-                        10002,
-                        BigDecimal.valueOf(300_000),
-                        LocalDateTime.now().minusMonths(1).withNano(0)),
-                new PaymentRecord(
-                        1003,
-                        10003,
-                        BigDecimal.valueOf(810_000),
-                        LocalDateTime.now().minusMonths(2).withNano(0)),
-                new PaymentRecord(
-                        1004,
-                        10004,
-                        BigDecimal.valueOf(5_000_000),
-                        LocalDateTime.now().minusMonths(1).withNano(0)),
-                new PaymentRecord(
-                        1005,
-                        10005,
-                        BigDecimal.valueOf(300_000),
-                        LocalDateTime.now().minusMonths(2).withNano(0)),
-                new PaymentRecord(
-                        1006,
-                        10006,
-                        BigDecimal.valueOf(810_000),
-                        LocalDateTime.now().minusDays(10).withNano(0)));
-    }
-
+    // Shared presentation data and mapping helpers
     private String extractInitials(String displayName) {
         if (displayName == null || displayName.isBlank()) {
             return "U";
@@ -590,6 +564,10 @@ public class MainLayoutController {
 
     public ObservableList<CheckInRecord> getCheckInRecords() {
         return checkInRecords;
+    }
+
+    public ObservableList<Membership> getMemberships() {
+        return memberships;
     }
 
     public ObservableList<PaymentRecord> getPaymentRecords() {

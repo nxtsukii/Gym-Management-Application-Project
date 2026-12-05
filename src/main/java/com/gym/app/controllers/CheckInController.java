@@ -3,12 +3,14 @@ package com.gym.app.controllers;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.sql.SQLException;
 import java.util.Locale;
 import java.util.Objects;
 
 import com.gym.app.models.CheckInRecord;
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
+import com.gym.app.services.CheckInService;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -87,6 +89,7 @@ public class CheckInController {
     private ObservableList<Member> members = FXCollections.observableArrayList();
     private ObservableList<Membership> memberships = FXCollections.observableArrayList();
     private ObservableList<CheckInRecord> checkInRecords = FXCollections.observableArrayList();
+    private CheckInService checkInService;
     private Member currentMember;
     private Membership selectedMembership;
 
@@ -98,10 +101,13 @@ public class CheckInController {
 
     public void setSharedData(ObservableList<Member> sharedMembers,
                               ObservableList<Membership> sharedMemberships,
-                              ObservableList<CheckInRecord> sharedCheckInRecords) {
+                              ObservableList<CheckInRecord> sharedCheckInRecords,
+                              CheckInService sharedCheckInService) {
         members = Objects.requireNonNull(sharedMembers, "Shared member data must not be null.");
         memberships = Objects.requireNonNull(sharedMemberships, "Shared membership data must not be null.");
         checkInRecords = Objects.requireNonNull(sharedCheckInRecords, "Shared attendance data must not be null.");
+        checkInService = Objects.requireNonNull(
+                sharedCheckInService, "Check-in service must not be null.");
         bindHistoryTable();
     }
 
@@ -162,28 +168,28 @@ public class CheckInController {
 
     @FXML
     private void handleRecordCheckIn() {
-        LocalDateTime checkinAt = LocalDateTime.now();
-        if (!validateMembershipForCheckIn(currentMember, checkinAt.toLocalDate())) {
+        if (!validateMembershipForCheckIn(currentMember, LocalDate.now())) {
             return;
         }
 
-        CheckInRecord record = new CheckInRecord(
-                generateNextAttendanceId(),
-                selectedMembership.getMembershipId(),
-                checkinAt);
-
-        checkInRecords.add(0, record);
-        historyTable.getSelectionModel().select(record);
-        historyTable.scrollTo(0);
-        historyTable.refresh();
-        updateHistoryCount();
-        checkInButton.setDisable(true);
-        showBanner(
-                "Check-in recorded for " + currentMember.getFullName()
-                        + " (" + currentMember.getMemberId() + ") at "
-                        + DATE_TIME_FORMATTER.format(checkinAt) + ".",
-                "banner-success"
-        );
+        try {
+            CheckInRecord record = DatabaseModelMapper.toUi(
+                    checkInService.checkIn(selectedMembership.getMembershipId()));
+            checkInRecords.add(0, record);
+            historyTable.getSelectionModel().select(record);
+            historyTable.scrollTo(0);
+            historyTable.refresh();
+            updateHistoryCount();
+            checkInButton.setDisable(true);
+            showBanner(
+                    "Check-in recorded for " + currentMember.getFullName()
+                            + " (" + currentMember.getMemberId() + ") at "
+                            + DATE_TIME_FORMATTER.format(record.getCheckinAt()) + ".",
+                    "banner-success"
+            );
+        } catch (SQLException | RuntimeException e) {
+            showBanner("Unable to record check-in: " + e.getMessage(), "banner-error");
+        }
     }
 
     private Member findMemberById(String memberId) {
@@ -311,14 +317,6 @@ public class CheckInController {
             }
         }
         return false;
-    }
-
-    private int generateNextAttendanceId() {
-        int maxId = 0;
-        for (CheckInRecord record : checkInRecords) {
-            maxId = Math.max(maxId, record.getAttendanceId());
-        }
-        return maxId + 1;
     }
 
     private ObservableValue<String> resolveMemberNameProperty(CheckInRecord record) {

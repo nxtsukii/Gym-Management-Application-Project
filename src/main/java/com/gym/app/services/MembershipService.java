@@ -5,6 +5,7 @@ import com.gym.app.repository.MembershipRepository;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 
 public final class MembershipService {
@@ -22,5 +23,16 @@ public final class MembershipService {
             BigDecimal fee) throws SQLException {
         return membershipRepository.createWithPayment(
                 memberId, startDate, endDate, fee);
+    }
+
+    public List<Membership> findAllMemberships() throws SQLException {
+        return membershipRepository.findAll();
+    }
+
+    public void setMembershipEnabled(long membershipId, boolean enabled)
+            throws SQLException {
+        if (membershipRepository.setEnabled(membershipId, enabled) == 0) {
+            throw new IllegalStateException("Membership does not exist.");
+        }
     }
 }

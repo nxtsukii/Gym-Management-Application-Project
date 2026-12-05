@@ -10,6 +10,7 @@ import com.gym.app.database.DatabaseConnection;
 import com.gym.app.domain.Membership;
 import com.gym.app.domain.Member;
 import com.gym.app.services.MembershipService;
+import com.gym.app.services.PaymentService;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -37,6 +38,14 @@ class JdbcMembershipRepositoryIntegrationTest {
         assertEquals(fee, membership.fee());
         assertTrue(membership.enabled());
         assertPayment(membership.membershipId(), fee);
+
+        PaymentService paymentService = new PaymentService(
+                new JdbcPaymentRepository(new DatabaseConnection()));
+        assertEquals(fee, paymentService.findByMembershipId(membership.membershipId())
+                .orElseThrow(() -> new AssertionError("Created payment was not found."))
+                .amount());
+        assertTrue(paymentService.findAllPayments().stream()
+                .anyMatch(payment -> payment.membershipId() == membership.membershipId()));
     }
 
     @Test
@@ -47,6 +56,20 @@ class JdbcMembershipRepositoryIntegrationTest {
                 memberId, START_DATE, END_DATE, BigDecimal.ZERO);
 
         assertPayment(membership.membershipId(), BigDecimal.ZERO);
+    }
+
+    @Test
+    void listsMembershipsAndPersistsEnabledState() throws SQLException {
+        long memberId = createTestMember();
+        MembershipService service = serviceForTestDatabase();
+        Membership membership = service.createMembershipWithPayment(
+                memberId, START_DATE, END_DATE, BigDecimal.valueOf(250));
+
+        service.setMembershipEnabled(membership.membershipId(), false);
+
+        assertTrue(service.findAllMemberships().stream()
+                .anyMatch(found -> found.membershipId() == membership.membershipId()
+                        && !found.enabled()));
     }
 
     @Test

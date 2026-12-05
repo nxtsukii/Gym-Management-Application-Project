@@ -31,6 +31,7 @@ class JdbcMemberRepositoryIntegrationTest {
                 created,
                 service.findMemberById(created.memberId())
                         .orElseThrow(() -> new AssertionError("Created member was not found.")));
+        assertTrue(service.findAllMembers().contains(created));
     }
 
     @Test

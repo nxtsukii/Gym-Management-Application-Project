@@ -2,11 +2,13 @@ package com.gym.app.controllers;
 
 import java.io.IOException;
 import java.net.URL;
+import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Objects;
 
 import com.gym.app.models.Member;
+import com.gym.app.services.MemberService;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -51,6 +53,7 @@ public class MemberManagementController {
 
     private ObservableList<Member> members = FXCollections.observableArrayList();
     private FilteredList<Member> filteredMembers;
+    private MemberService memberService;
 
     @FXML
     public void initialize() {
@@ -68,6 +71,11 @@ public class MemberManagementController {
 
     public void setSharedData(ObservableList<Member> sharedMembers) {
         setMembers(sharedMembers);
+    }
+
+    public void setSharedData(ObservableList<Member> sharedMembers, MemberService service) {
+        setMembers(sharedMembers);
+        memberService = Objects.requireNonNull(service, "Member service must not be null.");
     }
 
     private void setupTableColumns() {
@@ -121,13 +129,21 @@ public class MemberManagementController {
 
     @FXML
     private void handleAddMember() {
-        Member created = openMemberDialog(null);
-        if (created != null) {
-            members.add(created);
+        Member draft = openMemberDialog(null);
+        if (draft == null) {
+            return;
+        }
+        try {
+            com.gym.app.domain.Member created = memberService.createMember(
+                    draft.getFullName(), draft.getPhone(), draft.getEmail());
+            Member savedMember = DatabaseModelMapper.toUi(created);
+            members.add(savedMember);
             handleReset();
-            memberTable.getSelectionModel().select(created);
-            showBanner("Member " + created.getMemberId() + " (" + created.getFullName() + ") was added.",
-                    "banner-success");
+            memberTable.getSelectionModel().select(savedMember);
+            showBanner("Member " + savedMember.getMemberId() + " ("
+                    + savedMember.getFullName() + ") was added.", "banner-success");
+        } catch (SQLException | RuntimeException e) {
+            showBanner("Unable to save member: " + e.getMessage(), "banner-error");
         }
     }
 
@@ -138,11 +154,21 @@ public class MemberManagementController {
             showBanner("Select a member first to edit.", "banner-warning");
             return;
         }
-        if (openMemberDialog(selected) != null) {
+        Member updated = openMemberDialog(selected);
+        if (updated == null) {
+            return;
+        }
+        try {
+            memberService.updateMemberProfile(DatabaseModelMapper.toDomain(updated));
+            selected.setFullName(updated.getFullName());
+            selected.setPhone(updated.getPhone());
+            selected.setEmail(updated.getEmail());
             memberTable.refresh();
             updateDetailsPanel(selected);
             showBanner("Member " + selected.getMemberId() + " (" + selected.getFullName() + ") was updated.",
                     "banner-success");
+        } catch (SQLException | RuntimeException e) {
+            showBanner("Unable to update member: " + e.getMessage(), "banner-error");
         }
     }
 
@@ -158,7 +184,7 @@ public class MemberManagementController {
             Parent root = loader.load();
             MemberFormDialogController controller = loader.getController();
             if (memberToEdit == null) {
-                controller.setupForAdd(generateNextMemberId());
+                controller.setupForAdd();
             } else {
                 controller.setupForEdit(memberToEdit);
             }
@@ -177,14 +203,6 @@ public class MemberManagementController {
             showBanner("Unable to open member form dialog: " + e.getMessage(), "banner-error");
             return null;
         }
-    }
-
-    private int generateNextMemberId() {
-        int maxId = 1000;
-        for (Member member : members) {
-            maxId = Math.max(maxId, member.getMemberId());
-        }
-        return maxId + 1;
     }
 
     private void updateDetailsPanel(Member member) {

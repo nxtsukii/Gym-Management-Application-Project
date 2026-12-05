@@ -20,6 +20,10 @@ public final class MemberService {
         return memberRepository.create(fullName, phone, email);
     }
 
+    public List<Member> findAllMembers() throws SQLException {
+        return memberRepository.findAll();
+    }
+
     public Optional<Member> findMemberById(long memberId) throws SQLException {
         return memberRepository.findById(memberId);
     }

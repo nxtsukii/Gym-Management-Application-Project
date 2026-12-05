@@ -23,6 +23,35 @@ public final class JdbcMembershipRepository implements MembershipRepository {
     }
 
     @Override
+    public List<Membership> findAll() throws SQLException {
+        String sql = "SELECT membership_id, member_id, start_date, end_date, fee, is_enabled"
+                + " FROM memberships ORDER BY membership_id";
+        try (Connection connection = databaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet results = statement.executeQuery()) {
+            List<Membership> memberships = new ArrayList<>();
+            while (results.next()) {
+                memberships.add(mapMembership(results));
+            }
+            return List.copyOf(memberships);
+        }
+    }
+
+    @Override
+    public int setEnabled(long membershipId, boolean enabled) throws SQLException {
+        if (membershipId <= 0) {
+            throw new IllegalArgumentException("Membership ID must be positive.");
+        }
+        String sql = "UPDATE memberships SET is_enabled = ? WHERE membership_id = ?";
+        try (Connection connection = databaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setBoolean(1, enabled);
+            statement.setLong(2, membershipId);
+            return statement.executeUpdate();
+        }
+    }
+
+    @Override
     public Membership createWithPayment(
             long memberId,
             LocalDate startDate,
@@ -96,17 +125,21 @@ public final class JdbcMembershipRepository implements MembershipRepository {
             try (ResultSet results = statement.executeQuery()) {
                 List<Membership> memberships = new ArrayList<>();
                 while (results.next()) {
-                    memberships.add(new Membership(
-                            results.getLong("membership_id"),
-                            results.getLong("member_id"),
-                            results.getDate("start_date").toLocalDate(),
-                            results.getDate("end_date").toLocalDate(),
-                            results.getBigDecimal("fee"),
-                            results.getBoolean("is_enabled")));
+                    memberships.add(mapMembership(results));
                 }
                 return memberships;
             }
         }
+    }
+
+    private static Membership mapMembership(ResultSet results) throws SQLException {
+        return new Membership(
+                results.getLong("membership_id"),
+                results.getLong("member_id"),
+                results.getDate("start_date").toLocalDate(),
+                results.getDate("end_date").toLocalDate(),
+                results.getBigDecimal("fee"),
+                results.getBoolean("is_enabled"));
     }
 
     private static long insertMembership(

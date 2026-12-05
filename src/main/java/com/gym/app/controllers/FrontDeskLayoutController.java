@@ -2,13 +2,19 @@ package com.gym.app.controllers;
 
 import java.io.IOException;
 import java.net.URL;
-import java.time.LocalDate;
-import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.util.Objects;
 
+import com.gym.app.database.DatabaseConnection;
 import com.gym.app.models.CheckInRecord;
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
+import com.gym.app.repository.JdbcAttendanceRepository;
+import com.gym.app.repository.JdbcMemberRepository;
+import com.gym.app.repository.JdbcMembershipRepository;
+import com.gym.app.services.CheckInService;
+import com.gym.app.services.MemberService;
+import com.gym.app.services.MembershipService;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -46,46 +52,33 @@ public class FrontDeskLayoutController {
     private final ObservableList<Member> members = FXCollections.observableArrayList();
     private final ObservableList<Membership> memberships = FXCollections.observableArrayList();
     private final ObservableList<CheckInRecord> checkInRecords = FXCollections.observableArrayList();
+    private MemberService memberService;
+    private CheckInService checkInService;
 
     @FXML
     public void initialize() {
-        loadSampleData();
+        try {
+            DatabaseConnection databaseConnection = new DatabaseConnection();
+            memberService = new MemberService(new JdbcMemberRepository(databaseConnection));
+            MembershipService membershipService = new MembershipService(
+                    new JdbcMembershipRepository(databaseConnection));
+            checkInService = new CheckInService(new JdbcAttendanceRepository(databaseConnection));
+            members.setAll(memberService.findAllMembers().stream()
+                    .map(DatabaseModelMapper::toUi)
+                    .toList());
+            memberships.setAll(membershipService.findAllMemberships().stream()
+                    .map(DatabaseModelMapper::toUi)
+                    .toList());
+            checkInRecords.setAll(checkInService.findAllCheckIns().stream()
+                    .map(DatabaseModelMapper::toUi)
+                    .toList());
+        } catch (SQLException | RuntimeException e) {
+            contentArea.getChildren().setAll(
+                    createPlaceholderCard("Database Unavailable",
+                            "Unable to load application data: " + e.getMessage()));
+            return;
+        }
         handleShowMemberManagement();
-    }
-
-    private void loadSampleData() {
-        members.addAll(
-                new Member(1001, "Nguyen Minh Anh", "0901234567", "anh.nguyen@email.com",
-                        java.time.LocalDateTime.now().minusMonths(8)),
-                new Member(1002, "Tran Quoc Bao", "0912345678", "bao.tran@email.com",
-                        java.time.LocalDateTime.now().minusMonths(3)),
-                new Member(1003, "Le Thu Ha", "0923456789", "ha.le@email.com",
-                        java.time.LocalDateTime.now().minusMonths(12)),
-                new Member(1004, "Pham Duc Huy", "0934567890", "huy.pham@email.com",
-                        java.time.LocalDateTime.now().minusMonths(5)),
-                new Member(1005, "Vo Khanh Linh", "0945678901", "linh.vo@email.com",
-                        java.time.LocalDateTime.now().minusMonths(4)),
-                new Member(1006, "Do Hoang Nam", "0956789012", "nam.do@email.com",
-                        java.time.LocalDateTime.now().minusMonths(2)));
-
-        LocalDate todayDate = LocalDate.now();
-        checkInRecords.addAll(
-                new CheckInRecord(1, 10001, todayDate.atTime(7, 45)),
-                new CheckInRecord(2, 10004, todayDate.atTime(8, 20)),
-                new CheckInRecord(3, 10002, todayDate.atTime(9, 5)));
-        memberships.setAll(
-                new Membership(10001, 1001, todayDate.minusMonths(2), todayDate.plusMonths(8),
-                        BigDecimal.valueOf(2_880_000), true),
-                new Membership(10002, 1002, todayDate.minusMonths(1), todayDate.plusDays(18),
-                        BigDecimal.valueOf(300_000), true),
-                new Membership(10003, 1003, todayDate.minusMonths(2), todayDate.minusDays(12),
-                        BigDecimal.valueOf(810_000), true),
-                new Membership(10004, 1004, todayDate.minusMonths(1), todayDate.plusMonths(5),
-                        BigDecimal.valueOf(5_000_000), true),
-                new Membership(10005, 1005, todayDate.minusMonths(2), todayDate.minusDays(45),
-                        BigDecimal.valueOf(300_000), false),
-                new Membership(10006, 1006, todayDate.minusDays(10), todayDate.plusMonths(2),
-                        BigDecimal.valueOf(810_000), true));
     }
 
     @FXML
@@ -123,9 +116,10 @@ public class FrontDeskLayoutController {
 
             Object controller = loader.getController();
             if (controller instanceof MemberManagementController memberController) {
-                memberController.setMembers(members);
+                memberController.setSharedData(members, memberService);
             } else if (controller instanceof CheckInController checkInController) {
-                checkInController.setSharedData(members, memberships, checkInRecords);
+                checkInController.setSharedData(
+                        members, memberships, checkInRecords, checkInService);
             }
 
             contentArea.getChildren().setAll(view);

@@ -3,6 +3,7 @@ package com.gym.app.controllers;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URL;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -13,6 +14,8 @@ import java.util.logging.Logger;
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
 import com.gym.app.models.PaymentRecord;
+import com.gym.app.services.MembershipService;
+import com.gym.app.services.PaymentService;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -72,6 +75,8 @@ public class MembershipManagementController {
     private ObservableList<Member> members;
     private ObservableList<Membership> memberships;
     private ObservableList<PaymentRecord> paymentRecords;
+    private MembershipService membershipService;
+    private PaymentService paymentService;
     private FilteredList<Membership> filteredMemberships;
 
     @FXML
@@ -84,10 +89,16 @@ public class MembershipManagementController {
 
     public void setSharedData(ObservableList<Member> sharedMembers,
                               ObservableList<Membership> sharedMemberships,
-                              ObservableList<PaymentRecord> sharedPaymentRecords) {
+                              ObservableList<PaymentRecord> sharedPaymentRecords,
+                              MembershipService sharedMembershipService,
+                              PaymentService sharedPaymentService) {
         members = Objects.requireNonNull(sharedMembers, "Shared members must not be null.");
         memberships = Objects.requireNonNull(sharedMemberships, "Shared memberships must not be null.");
         paymentRecords = Objects.requireNonNull(sharedPaymentRecords, "Shared payment records must not be null.");
+        membershipService = Objects.requireNonNull(
+                sharedMembershipService, "Membership service must not be null.");
+        paymentService = Objects.requireNonNull(
+                sharedPaymentService, "Payment service must not be null.");
         bindTableData();
     }
 
@@ -162,12 +173,20 @@ public class MembershipManagementController {
                 toggleButton.setOnAction(event -> {
                     Membership membership = getTableRow().getItem();
                     if (membership != null) {
-                        membership.setEnabled(!membership.isEnabled());
-                        membershipTable.refresh();
-                        showBanner("Membership " + membership.getMembershipId()
-                                + (membership.isEnabled() ? " was enabled." : " was disabled."),
-                                "banner-success");
-                        applyFilters();
+                        boolean enabled = !membership.isEnabled();
+                        try {
+                            membershipService.setMembershipEnabled(
+                                    membership.getMembershipId(), enabled);
+                            membership.setEnabled(enabled);
+                            membershipTable.refresh();
+                            showBanner("Membership " + membership.getMembershipId()
+                                    + (enabled ? " was enabled." : " was disabled."),
+                                    "banner-success");
+                            applyFilters();
+                        } catch (SQLException | RuntimeException e) {
+                            showBanner("Unable to update membership: " + e.getMessage(),
+                                    "banner-error");
+                        }
                     }
                 });
             }
@@ -257,12 +276,10 @@ public class MembershipManagementController {
             FXMLLoader loader = new FXMLLoader(resource);
             Parent root = loader.load();
             MembershipFormDialogController controller = loader.getController();
-            int nextMembershipId = generateNextMembershipId();
-            int nextPaymentId = generateNextPaymentId();
             if (renewal) {
-                controller.setupForRenew(memberToRenew, members, memberships, nextMembershipId, nextPaymentId);
+                controller.setupForRenew(memberToRenew, members, memberships);
             } else {
-                controller.setupForCreate(members, memberships, nextMembershipId, nextPaymentId);
+                controller.setupForCreate(members, memberships);
             }
 
             Stage dialogStage = new Stage();
@@ -277,12 +294,19 @@ public class MembershipManagementController {
             dialogStage.showAndWait();
 
             if (controller.isSaved()) {
-                Membership createdMembership = Objects.requireNonNull(
+                Membership draftMembership = Objects.requireNonNull(
                         controller.getResultMembership(),
                         "Saved membership result must not be null.");
-                PaymentRecord createdPayment = Objects.requireNonNull(
-                        controller.getResultPayment(),
-                        "Saved payment result must not be null.");
+                com.gym.app.domain.Membership created = membershipService.createMembershipWithPayment(
+                        draftMembership.getMemberId(),
+                        draftMembership.getStartDate(),
+                        draftMembership.getEndDate(),
+                        draftMembership.getFee());
+                Membership createdMembership = DatabaseModelMapper.toUi(created);
+                PaymentRecord createdPayment = DatabaseModelMapper.toUi(
+                        paymentService.findByMembershipId(created.membershipId())
+                                .orElseThrow(() -> new IllegalStateException(
+                                        "The membership was saved but its payment record was not found.")));
                 memberships.add(createdMembership);
                 paymentRecords.add(createdPayment);
                 membershipTable.refresh();
@@ -296,6 +320,10 @@ public class MembershipManagementController {
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Failed to open membership form.", e);
             showBanner("Unable to open the membership form.", "banner-error");
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Failed to create membership and payment.", e);
+            showBanner("Unable to create membership and payment: " + e.getMessage(),
+                    "banner-error");
         }
     }
 
@@ -358,21 +386,6 @@ public class MembershipManagementController {
                     screenBounds.getMinY(),
                     Math.min(y, screenBounds.getMaxY() - dialogStage.getHeight())));
         });
-    }
-
-    private int generateNextMembershipId() {
-        int maxId = 1000;
-        for (Membership membership : memberships) {
-            maxId = Math.max(maxId, membership.getMembershipId());
-        }
-        return maxId + 1;
-    }
-
-    private int generateNextPaymentId() {
-        return paymentRecords.stream()
-                .mapToInt(PaymentRecord::paymentId)
-                .max()
-                .orElse(1000) + 1;
     }
 
     private Member getMember(int memberId) {

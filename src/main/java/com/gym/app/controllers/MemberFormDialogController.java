@@ -25,14 +25,15 @@ public class MemberFormDialogController {
     private Member resultMember;
     private boolean saved;
 
-    public void setupForAdd(int nextMemberId) {
+    public void setupForAdd() {
         editingMember = null;
         resultMember = null;
         saved = false;
         dialogTitleLabel.setText("Add New Member");
         dialogSubtitleLabel.setText("Enter the member details below.");
         saveButton.setText("Add Member");
-        memberIdField.setText(Integer.toString(nextMemberId));
+        memberIdField.setText("Assigned when saved");
+        memberIdField.setDisable(true);
         fullNameField.clear();
         phoneField.clear();
         emailField.clear();
@@ -47,6 +48,7 @@ public class MemberFormDialogController {
         dialogSubtitleLabel.setText("Update the member details below.");
         saveButton.setText("Save Changes");
         memberIdField.setText(Integer.toString(member.getMemberId()));
+        memberIdField.setDisable(true);
         fullNameField.setText(member.getFullName());
         phoneField.setText(member.getPhone());
         emailField.setText(member.getEmail());
@@ -74,16 +76,18 @@ public class MemberFormDialogController {
 
         if (editingMember == null) {
             resultMember = new Member(
-                    Integer.parseInt(memberIdField.getText()),
+                    0,
                     fullName,
                     phone,
                     email.isEmpty() ? null : email,
                     LocalDateTime.now());
         } else {
-            editingMember.setFullName(fullName);
-            editingMember.setPhone(phone);
-            editingMember.setEmail(email.isEmpty() ? null : email);
-            resultMember = editingMember;
+            resultMember = new Member(
+                    editingMember.getMemberId(),
+                    fullName,
+                    phone,
+                    email.isEmpty() ? null : email,
+                    editingMember.getJoinedAt());
         }
 
         saved = true;

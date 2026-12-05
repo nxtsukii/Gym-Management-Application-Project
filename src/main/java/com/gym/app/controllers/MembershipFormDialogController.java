@@ -3,7 +3,6 @@ package com.gym.app.controllers;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.Locale;
@@ -11,7 +10,6 @@ import java.util.Objects;
 
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
-import com.gym.app.models.PaymentRecord;
 
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -44,9 +42,7 @@ public class MembershipFormDialogController {
     @FXML private Button saveButton;
 
     private ObservableList<Membership> memberships;
-    private int nextPaymentId;
     private Membership resultMembership;
-    private PaymentRecord resultPayment;
     private boolean saved;
 
     @FXML
@@ -60,10 +56,8 @@ public class MembershipFormDialogController {
     }
 
     public void setupForCreate(ObservableList<Member> members,
-                               ObservableList<Membership> sharedMemberships,
-                               int nextMembershipId,
-                               int nextPaymentId) {
-        setup(members, sharedMemberships, nextMembershipId, nextPaymentId);
+                               ObservableList<Membership> sharedMemberships) {
+        setup(members, sharedMemberships);
         dialogTitleLabel.setText("Create Membership");
         dialogSubtitleLabel.setText("Enter membership dates and fee, verify external payment, and save.");
         saveButton.setText("Payment received — Create Membership");
@@ -74,10 +68,8 @@ public class MembershipFormDialogController {
 
     public void setupForRenew(Member member,
                               ObservableList<Member> members,
-                              ObservableList<Membership> sharedMemberships,
-                              int nextMembershipId,
-                              int nextPaymentId) {
-        setup(members, sharedMemberships, nextMembershipId, nextPaymentId);
+                              ObservableList<Membership> sharedMemberships) {
+        setup(members, sharedMemberships);
         dialogTitleLabel.setText("Renew Membership");
         dialogSubtitleLabel.setText("Verify external renewal payment and create the new membership period.");
         saveButton.setText("Payment received — Renew Membership");
@@ -96,15 +88,12 @@ public class MembershipFormDialogController {
     }
 
     private void setup(ObservableList<Member> members,
-                       ObservableList<Membership> sharedMemberships,
-                       int nextMembershipId,
-                       int nextPaymentId) {
+                       ObservableList<Membership> sharedMemberships) {
         memberships = Objects.requireNonNull(sharedMemberships, "Membership data must not be null.");
-        this.nextPaymentId = nextPaymentId;
         resultMembership = null;
-        resultPayment = null;
         saved = false;
-        membershipIdField.setText(Integer.toString(nextMembershipId));
+        membershipIdField.setText("Assigned when saved");
+        membershipIdField.setDisable(true);
         memberComboBox.setItems(members);
         memberComboBox.setButtonCell(new MemberListCell());
         memberComboBox.setCellFactory(list -> new MemberListCell());
@@ -165,19 +154,13 @@ public class MembershipFormDialogController {
             }
         }
 
-        int createdMembershipId = Integer.parseInt(membershipIdField.getText());
         resultMembership = new Membership(
-                createdMembershipId,
+                0,
                 member.getMemberId(),
                 startDate,
                 endDate,
                 fee,
                 true);
-        resultPayment = new PaymentRecord(
-                nextPaymentId,
-                createdMembershipId,
-                fee,
-                LocalDateTime.now().withNano(0));
         saved = true;
         closeDialog();
     }
@@ -186,7 +169,6 @@ public class MembershipFormDialogController {
     private void handleCancel() {
         saved = false;
         resultMembership = null;
-        resultPayment = null;
         closeDialog();
     }
 
@@ -196,10 +178,6 @@ public class MembershipFormDialogController {
 
     public Membership getResultMembership() {
         return resultMembership;
-    }
-
-    public PaymentRecord getResultPayment() {
-        return resultPayment;
     }
 
     private void updatePaymentSummary(String rawFee) {
