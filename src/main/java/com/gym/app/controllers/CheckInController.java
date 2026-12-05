@@ -4,8 +4,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 import com.gym.app.models.CheckInRecord;
 import com.gym.app.models.Member;
@@ -19,7 +23,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -29,14 +35,22 @@ import javafx.scene.layout.VBox;
 public class CheckInController {
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter DATE_TIME_FORMATTER =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
     @FXML
     private TextField searchField;
 
     @FXML
     private Label feedbackBanner;
+
+    @FXML
+    private VBox matchSelectionBox;
+
+    @FXML
+    private Label matchCountLabel;
+
+    @FXML
+    private ComboBox<Member> matchSelectionComboBox;
 
     @FXML
     private Label emptyMemberLabel;
@@ -92,17 +106,19 @@ public class CheckInController {
     private CheckInService checkInService;
     private Member currentMember;
     private Membership selectedMembership;
+    private boolean updatingMatchSelection;
 
     @FXML
     public void initialize() {
         setupHistoryTable();
+        setupMatchSelectionControl();
         historyTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
     }
 
     public void setSharedData(ObservableList<Member> sharedMembers,
-                              ObservableList<Membership> sharedMemberships,
-                              ObservableList<CheckInRecord> sharedCheckInRecords,
-                              CheckInService sharedCheckInService) {
+            ObservableList<Membership> sharedMemberships,
+            ObservableList<CheckInRecord> sharedCheckInRecords,
+            CheckInService sharedCheckInService) {
         members = Objects.requireNonNull(sharedMembers, "Shared member data must not be null.");
         memberships = Objects.requireNonNull(sharedMemberships, "Shared membership data must not be null.");
         checkInRecords = Objects.requireNonNull(sharedCheckInRecords, "Shared attendance data must not be null.");
@@ -111,15 +127,27 @@ public class CheckInController {
         bindHistoryTable();
     }
 
+    private void setupMatchSelectionControl() {
+        if (matchSelectionComboBox == null) {
+            return;
+        }
+        matchSelectionComboBox.setButtonCell(new MemberMatchListCell());
+        matchSelectionComboBox.setCellFactory(list -> new MemberMatchListCell());
+        matchSelectionComboBox.valueProperty().addListener((obs, oldMember, selectedMember) -> {
+            if (!updatingMatchSelection && selectedMember != null) {
+                selectMemberForCheckIn(selectedMember);
+            }
+        });
+    }
+
     private void setupHistoryTable() {
-        historyAttendanceIdColumn.setCellValueFactory(cellData ->
-                cellData.getValue().attendanceIdProperty().asObject());
-        historyMembershipIdColumn.setCellValueFactory(cellData ->
-                cellData.getValue().membershipIdProperty().asObject());
-        historyMemberNameColumn.setCellValueFactory(cellData ->
-                resolveMemberNameProperty(cellData.getValue()));
-        historyTimeColumn.setCellValueFactory(cellData ->
-                new ReadOnlyObjectWrapper<>(cellData.getValue().getCheckinAt()));
+        historyAttendanceIdColumn
+                .setCellValueFactory(cellData -> cellData.getValue().attendanceIdProperty().asObject());
+        historyMembershipIdColumn
+                .setCellValueFactory(cellData -> cellData.getValue().membershipIdProperty().asObject());
+        historyMemberNameColumn.setCellValueFactory(cellData -> resolveMemberNameProperty(cellData.getValue()));
+        historyTimeColumn
+                .setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue().getCheckinAt()));
         historyTimeColumn.setCellFactory(column -> new TableCell<>() {
 
             @Override
@@ -139,29 +167,39 @@ public class CheckInController {
 
     @FXML
     private void handleSearch() {
-        String memberIdQuery = searchField.getText() == null ? "" : searchField.getText().trim();
+        String query = searchField.getText() == null ? "" : searchField.getText().trim();
 
-        if (memberIdQuery.isEmpty()) {
+        if (query.isEmpty()) {
+            clearMatchSelection();
             clearMemberDisplay();
-            showBanner("Enter a numeric Member ID to search (for example, 1001).", "banner-warning");
+            showBanner("Enter a Member ID, full name, phone number, or email to search.", "banner-warning");
             return;
         }
 
-        Member found = findMemberById(memberIdQuery);
-        if (found == null) {
+        List<Member> matches = findMatchingMembers(query);
+        if (matches.isEmpty()) {
+            clearMatchSelection();
             clearMemberDisplay();
-            showBanner("Member Not Found: No member exists with ID \"" + memberIdQuery + "\".", "banner-error");
+            showBanner("Member Not Found: No member matched \"" + query + "\".", "banner-error");
             return;
         }
 
-        currentMember = found;
-        displayMemberDetails(found);
-        validateMembershipForCheckIn(found, LocalDate.now());
+        if (matches.size() == 1) {
+            clearMatchSelection();
+            selectMemberForCheckIn(matches.get(0));
+            return;
+        }
+
+        // Multiple matches: display match-selection control so staff can choose the
+        // right member
+        clearMemberDisplay();
+        displayMatchSelection(matches, query);
     }
 
     @FXML
     private void handleClear() {
         searchField.clear();
+        clearMatchSelection();
         clearMemberDisplay();
         hideBanner();
     }
@@ -185,26 +223,119 @@ public class CheckInController {
                     "Check-in recorded for " + currentMember.getFullName()
                             + " (" + currentMember.getMemberId() + ") at "
                             + DATE_TIME_FORMATTER.format(record.getCheckinAt()) + ".",
-                    "banner-success"
-            );
+                    "banner-success");
         } catch (SQLException | RuntimeException e) {
             showBanner("Unable to record check-in: " + e.getMessage(), "banner-error");
         }
     }
 
-    private Member findMemberById(String memberId) {
-        int numericMemberId;
+    private List<Member> findMatchingMembers(String rawQuery) {
+        String trimmedQuery = rawQuery == null ? "" : rawQuery.trim();
+        if (trimmedQuery.isEmpty()) {
+            return List.of();
+        }
+
+        Integer exactMemberId = tryParsePositiveInt(trimmedQuery);
+        String normalizedQuery = trimmedQuery.toLowerCase(Locale.ROOT);
+
+        List<Member> exactIdMatches = new ArrayList<>();
+        List<Member> substringMatches = new ArrayList<>();
+        Set<Integer> seenMemberIds = new HashSet<>();
+
+        for (Member member : members) {
+            if (member == null || !seenMemberIds.add(member.getMemberId())) {
+                continue;
+            }
+
+            boolean matchesExactId = exactMemberId != null && member.getMemberId() == exactMemberId;
+            boolean matchesText = containsIgnoreCase(member.getFullName(), normalizedQuery)
+                    || containsIgnoreCase(member.getPhone(), normalizedQuery)
+                    || containsIgnoreCase(member.getEmail(), normalizedQuery);
+
+            if (matchesExactId) {
+                exactIdMatches.add(member);
+            } else if (matchesText) {
+                substringMatches.add(member);
+            }
+        }
+
+        List<Member> combined = new ArrayList<>(exactIdMatches.size() + substringMatches.size());
+        combined.addAll(exactIdMatches);
+        combined.addAll(substringMatches);
+        return combined;
+    }
+
+    private void selectMemberForCheckIn(Member member) {
+        if (member == null) {
+            return;
+        }
+        currentMember = member;
+        displayMemberDetails(member);
+        validateMembershipForCheckIn(member, LocalDate.now());
+    }
+
+    private void displayMatchSelection(List<Member> matches, String query) {
+        if (matchSelectionBox == null || matchSelectionComboBox == null) {
+            // Fallback if FXML match selector is absent: select first match safely
+            selectMemberForCheckIn(matches.get(0));
+            return;
+        }
+
+        updatingMatchSelection = true;
         try {
-            numericMemberId = Integer.parseInt(memberId);
+            matchSelectionComboBox.getItems().setAll(matches);
+            matchSelectionComboBox.getSelectionModel().clearSelection();
+            matchSelectionComboBox.setValue(null);
+        } finally {
+            updatingMatchSelection = false;
+        }
+
+        if (matchCountLabel != null) {
+            matchCountLabel.setText("MULTIPLE MATCHES (" + matches.size() + ") — SELECT A MEMBER");
+        }
+        matchSelectionBox.setManaged(true);
+        matchSelectionBox.setVisible(true);
+
+        showBanner(
+                "Found " + matches.size() + " members matching \"" + query
+                        + "\". Select the member from the dropdown to verify eligibility.",
+                "banner-info");
+
+        matchSelectionComboBox.requestFocus();
+        if (matchSelectionComboBox.getScene() != null
+                && matchSelectionComboBox.getScene().getWindow() != null) {
+            matchSelectionComboBox.show();
+        }
+    }
+
+    private void clearMatchSelection() {
+        if (matchSelectionComboBox != null) {
+            updatingMatchSelection = true;
+            try {
+                matchSelectionComboBox.getSelectionModel().clearSelection();
+                matchSelectionComboBox.setValue(null);
+                matchSelectionComboBox.getItems().clear();
+            } finally {
+                updatingMatchSelection = false;
+            }
+        }
+        if (matchSelectionBox != null) {
+            matchSelectionBox.setManaged(false);
+            matchSelectionBox.setVisible(false);
+        }
+    }
+
+    private static Integer tryParsePositiveInt(String text) {
+        try {
+            int parsed = Integer.parseInt(text);
+            return parsed > 0 ? parsed : null;
         } catch (NumberFormatException ignored) {
             return null;
         }
-        for (Member member : members) {
-            if (numericMemberId == member.getMemberId()) {
-                return member;
-            }
-        }
-        return null;
+    }
+
+    private static boolean containsIgnoreCase(String value, String normalizedQuery) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(normalizedQuery);
     }
 
     private void displayMemberDetails(Member member) {
@@ -282,7 +413,7 @@ public class CheckInController {
             }
             if ("Active".equalsIgnoreCase(membership.getDerivedStatus())
                     && (activeMembership == null
-                    || membership.getEndDate().isAfter(activeMembership.getEndDate()))) {
+                            || membership.getEndDate().isAfter(activeMembership.getEndDate()))) {
                 activeMembership = membership;
             }
         }
@@ -374,5 +505,27 @@ public class CheckInController {
         feedbackBanner.setText("");
         feedbackBanner.setManaged(false);
         feedbackBanner.setVisible(false);
+    }
+
+    private static class MemberMatchListCell extends ListCell<Member> {
+        @Override
+        protected void updateItem(Member member, boolean empty) {
+            super.updateItem(member, empty);
+            if (empty || member == null) {
+                setText(null);
+            } else {
+                StringBuilder summary = new StringBuilder()
+                        .append(member.getMemberId())
+                        .append(" - ")
+                        .append(member.getFullName());
+                if (member.getPhone() != null && !member.getPhone().isBlank()) {
+                    summary.append(" | ").append(member.getPhone().trim());
+                }
+                if (member.getEmail() != null && !member.getEmail().isBlank()) {
+                    summary.append(" | ").append(member.getEmail().trim());
+                }
+                setText(summary.toString());
+            }
+        }
     }
 }

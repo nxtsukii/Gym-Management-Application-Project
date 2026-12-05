@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21"
@@ -14,9 +20,10 @@
       fx:controller="com.gym.app.controllers.CheckInController"
       spacing="16.0">
 
+    <!-- Multi-Criteria Member Search Bar -->
     <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="card">
         <TextField fx:id="searchField"
-                   promptText="Enter numeric Member ID (e.g., 1001)..."
+                   promptText="Search by Member ID, full name, phone, or email..."
                    onAction="#handleSearch"
                    HBox.hgrow="ALWAYS"
                    styleClass="search-field"/>
@@ -30,6 +37,7 @@
                 styleClass="secondary-button"/>
     </HBox>
 
+    <!-- Non-Blocking Feedback Banner -->
     <Label fx:id="feedbackBanner"
            text=""
            managed="false"
@@ -37,63 +45,95 @@
            maxWidth="Infinity"
            wrapText="true"/>
 
-    <HBox spacing="16.0" VBox.vgrow="ALWAYS">
-        <VBox prefWidth="340.0" minWidth="315.0" maxWidth="370.0" spacing="14.0" styleClass="card">
-            <Label text="Member Information" styleClass="card-title"/>
+    <!-- Split-Pane Workspace: Member Verification (Left) & Check-in History (Right) -->
+    <SplitPane dividerPositions="0.44"
+               VBox.vgrow="ALWAYS"
+               style="-fx-background-color: transparent; -fx-padding: 0;">
 
+        <!-- Left Pane: Member Eligibility & Check-in Action -->
+        <VBox minWidth="340.0" prefWidth="420.0" spacing="14.0" styleClass="card">
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Label text="Member Verification" styleClass="card-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="infoStatusBadge"
+                       text="No membership found"
+                       styleClass="badge-neutral"/>
+            </HBox>
+
+            <Separator/>
+
+            <!-- Multi-Match Selector (Visible only when >1 members match a partial query) -->
+            <VBox fx:id="matchSelectionBox"
+                  spacing="6.0"
+                  managed="false"
+                  visible="false"
+                  style="-fx-background-color: #f8fafc; -fx-background-radius: 8px; -fx-border-color: #d0d5dd; -fx-border-radius: 8px; -fx-padding: 10px 12px;">
+                <Label fx:id="matchCountLabel"
+                       text="Multiple members matched — select one below:"
+                       styleClass="detail-label"/>
+                <ComboBox fx:id="matchSelectionComboBox"
+                          maxWidth="Infinity"
+                          promptText="Select a matching member..."
+                          styleClass="form-combo"/>
+            </VBox>
+
+            <!-- Empty State Prompt -->
             <Label fx:id="emptyMemberLabel"
-                   text="Search by Member ID above to verify membership eligibility and record a check-in."
+                   text="Search by exact Member ID or partial full name, phone number, or email to verify membership eligibility and record check-in."
                    wrapText="true"
                    styleClass="card-subtitle"/>
 
-            <VBox fx:id="memberInfoBox" spacing="12.0" managed="false" visible="false">
-                <VBox spacing="2.0">
-                    <Label text="MEMBER ID" styleClass="detail-label"/>
-                    <Label fx:id="infoIdLabel" text="-" styleClass="detail-value"/>
-                </VBox>
+            <!-- Verified Member & Membership Details -->
+            <VBox fx:id="memberInfoBox"
+                  spacing="12.0"
+                  managed="false"
+                  visible="false">
+                <GridPane hgap="14.0" vgap="10.0">
+                    <columnConstraints>
+                        <ColumnConstraints minWidth="120.0" prefWidth="135.0"/>
+                        <ColumnConstraints hgrow="ALWAYS"/>
+                    </columnConstraints>
+                    <rowConstraints>
+                        <RowConstraints/>
+                        <RowConstraints/>
+                        <RowConstraints/>
+                        <RowConstraints/>
+                        <RowConstraints/>
+                        <RowConstraints/>
+                    </rowConstraints>
 
-                <VBox spacing="2.0">
-                    <Label text="FULL NAME" styleClass="detail-label"/>
-                    <Label fx:id="infoNameLabel" text="-" wrapText="true" styleClass="detail-value"/>
-                </VBox>
+                    <Label text="MEMBER ID" styleClass="detail-label" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                    <Label fx:id="infoIdLabel" text="-" styleClass="detail-value" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
-                <VBox spacing="2.0">
-                    <Label text="PHONE" styleClass="detail-label"/>
-                    <Label fx:id="infoPhoneLabel" text="-" styleClass="detail-value"/>
-                </VBox>
+                    <Label text="FULL NAME" styleClass="detail-label" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                    <Label fx:id="infoNameLabel" text="-" wrapText="true" styleClass="detail-value" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-                <VBox spacing="2.0">
-                    <Label text="MEMBERSHIP ID" styleClass="detail-label"/>
-                    <Label fx:id="infoMembershipIdLabel" text="-" styleClass="detail-value"/>
-                </VBox>
+                    <Label text="PHONE" styleClass="detail-label" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                    <Label fx:id="infoPhoneLabel" text="-" styleClass="detail-value" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-                <VBox spacing="2.0">
-                    <Label text="START DATE" styleClass="detail-label"/>
-                    <Label fx:id="infoStartDateLabel" text="-" styleClass="detail-value"/>
-                </VBox>
+                    <Label text="MEMBERSHIP ID" styleClass="detail-label" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                    <Label fx:id="infoMembershipIdLabel" text="-" styleClass="detail-value" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
 
-                <VBox spacing="2.0">
-                    <Label text="END DATE" styleClass="detail-label"/>
-                    <Label fx:id="infoEndDateLabel" text="-" styleClass="detail-value"/>
-                </VBox>
+                    <Label text="START DATE" styleClass="detail-label" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                    <Label fx:id="infoStartDateLabel" text="-" styleClass="detail-value" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
 
-                <VBox spacing="4.0">
-                    <Label text="MEMBERSHIP STATUS" styleClass="detail-label"/>
-                    <Label fx:id="infoStatusBadge" text="-" styleClass="badge-neutral"/>
-                </VBox>
+                    <Label text="END DATE" styleClass="detail-label" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                    <Label fx:id="infoEndDateLabel" text="-" styleClass="detail-value" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                </GridPane>
             </VBox>
 
             <Region VBox.vgrow="ALWAYS"/>
 
             <Button fx:id="checkInButton"
                     text="Record Check-in"
-                    onAction="#handleRecordCheckIn"
                     disable="true"
                     maxWidth="Infinity"
+                    onAction="#handleRecordCheckIn"
                     styleClass="success-button"/>
         </VBox>
 
-        <VBox spacing="12.0" HBox.hgrow="ALWAYS" styleClass="card">
+        <!-- Right Pane: Recent Check-in History TableView -->
+        <VBox minWidth="430.0" spacing="12.0" styleClass="card">
             <HBox alignment="CENTER_LEFT" spacing="10.0">
                 <Label text="Check-in History" styleClass="card-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
@@ -105,18 +145,20 @@
             <TableView fx:id="historyTable" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="historyAttendanceIdColumn" text="Attendance ID"
-                                 minWidth="100.0" prefWidth="115.0"/>
+                                 minWidth="105.0" prefWidth="115.0"/>
                     <TableColumn fx:id="historyMembershipIdColumn" text="Membership ID"
-                                 minWidth="105.0" prefWidth="120.0"/>
+                                 minWidth="110.0" prefWidth="120.0"/>
                     <TableColumn fx:id="historyMemberNameColumn" text="Member Name"
-                                 minWidth="145.0" prefWidth="185.0"/>
-                    <TableColumn fx:id="historyTimeColumn" text="Check-in Date &amp; Time"
-                                 minWidth="175.0" prefWidth="210.0"/>
+                                 minWidth="165.0" prefWidth="210.0"/>
+                    <TableColumn fx:id="historyTimeColumn" text="Check-in Time"
+                                 minWidth="150.0" prefWidth="175.0"/>
                 </columns>
                 <placeholder>
-                    <Label text="No check-in records yet." styleClass="card-subtitle"/>
+                    <Label text="No check-in records available."
+                           styleClass="card-subtitle"/>
                 </placeholder>
             </TableView>
         </VBox>
-    </HBox>
+
+    </SplitPane>
 </VBox>

@@ -16,7 +16,7 @@
 
     <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="card">
         <TextField fx:id="searchField"
-                   promptText="Search by Member ID, full name, or phone..."
+                   promptText="Search by Member ID, full name, phone, or email..."
                    onAction="#handleSearch"
                    HBox.hgrow="ALWAYS"
                    styleClass="search-field"/>
