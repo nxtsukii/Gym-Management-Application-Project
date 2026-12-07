@@ -91,13 +91,64 @@ CREATE TABLE personnel (
     personnel_id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
     phone VARCHAR(20) NOT NULL,
-    personnel_type ENUM('STAFF', 'PERSONAL_TRAINER') NOT NULL
+    email VARCHAR(100) NULL,
+    personnel_type ENUM('STAFF', 'PERSONAL_TRAINER') NOT NULL,
+    personnel_status ENUM('ACTIVE', 'ON_LEAVE', 'INACTIVE') NOT NULL DEFAULT 'ACTIVE',
+    staff_shift VARCHAR(100) NULL,
+    trainer_specialty VARCHAR(100) NULL,
+
+    CONSTRAINT chk_personnel_role_detail
+        CHECK (
+            (personnel_type = 'STAFF' AND trainer_specialty IS NULL)
+            OR (personnel_type = 'PERSONAL_TRAINER' AND staff_shift IS NULL)
+        )
 );
 
 CREATE TABLE equipment (
     equipment_id INT AUTO_INCREMENT PRIMARY KEY,
     equipment_name VARCHAR(100) NOT NULL,
-    equipment_condition ENUM('GOOD', 'FAIR', 'POOR') NOT NULL,
-    maintenance_status ENUM('OK', 'NEEDS_MAINTENANCE', 'UNDER_MAINTENANCE') NOT NULL,
-    maintenance_note TEXT NULL
+    equipment_category VARCHAR(60) NOT NULL,
+    location VARCHAR(120) NOT NULL,
+    registered_on DATE NOT NULL,
+    purchase_date DATE NULL,
+    general_notes TEXT NULL,
+    maintenance_required BOOLEAN NOT NULL DEFAULT FALSE,
+    maintenance_interval_months SMALLINT UNSIGNED NULL,
+    next_maintenance_date DATE NULL,
+    maintenance_status ENUM('OPERATING', 'UNDER_MAINTENANCE')
+        NOT NULL DEFAULT 'OPERATING',
+    is_retired BOOLEAN NOT NULL DEFAULT FALSE,
+
+    CONSTRAINT chk_equipment_maintenance_schedule
+        CHECK (
+            (
+                maintenance_required = TRUE
+                AND maintenance_interval_months IS NOT NULL
+                AND maintenance_interval_months > 0
+                AND next_maintenance_date IS NOT NULL
+            )
+            OR (
+                maintenance_required = FALSE
+                AND maintenance_interval_months IS NULL
+                AND next_maintenance_date IS NULL
+                AND maintenance_status = 'OPERATING'
+            )
+        ),
+
+    INDEX idx_equipment_schedule (maintenance_required, next_maintenance_date, is_retired)
+);
+
+CREATE TABLE equipment_maintenance_history (
+    maintenance_record_id INT AUTO_INCREMENT PRIMARY KEY,
+    equipment_id INT NOT NULL,
+    completed_on DATE NOT NULL,
+    notes TEXT NOT NULL,
+
+    CONSTRAINT fk_equipment_maintenance_history_equipment
+        FOREIGN KEY (equipment_id)
+        REFERENCES equipment(equipment_id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+
+    INDEX idx_equipment_maintenance_history_date (equipment_id, completed_on)
 );

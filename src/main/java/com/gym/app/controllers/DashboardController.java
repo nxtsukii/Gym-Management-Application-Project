@@ -3,6 +3,7 @@ package com.gym.app.controllers;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -15,7 +16,12 @@ import com.gym.app.models.AlertItemDTO;
 import com.gym.app.models.AlertItemDTO.Category;
 import com.gym.app.models.AlertItemDTO.Severity;
 import com.gym.app.services.IDashboardService;
-import com.gym.app.services.StubDashboardService;
+import com.gym.app.database.DatabaseConnection;
+import com.gym.app.repository.JdbcMemberRepository;
+import com.gym.app.repository.JdbcMembershipRepository;
+import com.gym.app.services.MemberService;
+import com.gym.app.services.MembershipExpiryDashboardService;
+import com.gym.app.services.MembershipService;
 import com.gym.app.utils.SessionContext;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -69,24 +75,6 @@ public class DashboardController {
 
     @FXML
     private Label membershipMetaLabel;
-
-    @FXML
-    private VBox feeCard;
-
-    @FXML
-    private Label feeCountLabel;
-
-    @FXML
-    private Label feeMetaLabel;
-
-    @FXML
-    private VBox equipmentCard;
-
-    @FXML
-    private Label equipmentCountLabel;
-
-    @FXML
-    private Label equipmentMetaLabel;
 
     @FXML
     private VBox allAlertsCard;
@@ -148,17 +136,24 @@ public class DashboardController {
     private Category selectedCategoryFilter;
 
     public DashboardController() {
-        this(new StubDashboardService());
+        this(createDatabaseDashboardService());
     }
 
     public DashboardController(IDashboardService dashboardService) {
         this.dashboardService = Objects.requireNonNull(dashboardService, "Dashboard service must not be null.");
     }
 
+    private static IDashboardService createDatabaseDashboardService() {
+        DatabaseConnection connection = new DatabaseConnection();
+        return new MembershipExpiryDashboardService(
+                new MemberService(new JdbcMemberRepository(connection)),
+                new MembershipService(new JdbcMembershipRepository(connection)));
+    }
+
     /**
      * Injects the parent {@link MainLayoutController} to enable click-through
      * navigation
-     * from alert rows to Memberships, Payments, or Equipment views.
+     * from alert rows to Memberships.
      */
     public void setMainLayoutController(MainLayoutController mainLayoutController) {
         this.mainLayoutController = mainLayoutController;
@@ -304,16 +299,6 @@ public class DashboardController {
     }
 
     @FXML
-    private void handleFilterOutstandingFee() {
-        toggleCategoryFilter(Category.OUTSTANDING_FEE);
-    }
-
-    @FXML
-    private void handleFilterEquipmentMaintenance() {
-        toggleCategoryFilter(Category.EQUIPMENT_MAINTENANCE);
-    }
-
-    @FXML
     private void handleShowAllAlerts() {
         selectedCategoryFilter = null;
         updateSummaryCardSelectionStyles();
@@ -338,7 +323,16 @@ public class DashboardController {
     }
 
     private void loadAlertsFromService(boolean manualRefresh) {
-        List<AlertItemDTO> fetchedAlerts = dashboardService.getActiveAlerts();
+        List<AlertItemDTO> fetchedAlerts;
+        try {
+            fetchedAlerts = dashboardService.getActiveAlerts();
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(java.util.logging.Level.SEVERE, "Unable to load dashboard alerts.", e);
+            masterAlertList.clear();
+            showBanner("Unable to load dashboard alerts: " + e.getMessage(), "banner-error");
+            lastUpdatedLabel.setText("-");
+            return;
+        }
 
         // Deduplicate by alertId (case-insensitive) and filter out null records safely
         Map<String, AlertItemDTO> deduplicated = new LinkedHashMap<>();
@@ -427,18 +421,6 @@ public class DashboardController {
         membershipCountLabel.setText(Long.toString(membershipTotal));
         membershipMetaLabel.setText(membershipOverdue + " overdue · " + membershipWarning + " warning");
 
-        long feeTotal = countByCategory(Category.OUTSTANDING_FEE);
-        long feeOverdue = countByCategoryAndSeverity(Category.OUTSTANDING_FEE, Severity.OVERDUE);
-        long feeWarning = feeTotal - feeOverdue;
-        feeCountLabel.setText(Long.toString(feeTotal));
-        feeMetaLabel.setText(feeOverdue + " overdue · " + feeWarning + " warning");
-
-        long equipmentTotal = countByCategory(Category.EQUIPMENT_MAINTENANCE);
-        long equipmentOverdue = countByCategoryAndSeverity(Category.EQUIPMENT_MAINTENANCE, Severity.OVERDUE);
-        long equipmentWarning = equipmentTotal - equipmentOverdue;
-        equipmentCountLabel.setText(Long.toString(equipmentTotal));
-        equipmentMetaLabel.setText(equipmentOverdue + " overdue · " + equipmentWarning + " warning");
-
         int totalAlerts = masterAlertList.size();
         long totalOverdue = masterAlertList.stream().filter(alert -> alert.severity() == Severity.OVERDUE).count();
         long totalWarning = totalAlerts - totalOverdue;
@@ -448,8 +430,6 @@ public class DashboardController {
 
     private void updateSummaryCardSelectionStyles() {
         setCardActive(membershipCard, selectedCategoryFilter == Category.MEMBERSHIP_EXPIRY);
-        setCardActive(feeCard, selectedCategoryFilter == Category.OUTSTANDING_FEE);
-        setCardActive(equipmentCard, selectedCategoryFilter == Category.EQUIPMENT_MAINTENANCE);
         setCardActive(allAlertsCard, selectedCategoryFilter == null);
 
         activeCategoryBadge.setText(selectedCategoryFilter == null
@@ -494,8 +474,6 @@ public class DashboardController {
 
         AppRoute destination = switch (alert.category()) {
             case MEMBERSHIP_EXPIRY -> AppRoute.MEMBERSHIPS;
-            case OUTSTANDING_FEE -> AppRoute.PAYMENTS;
-            case EQUIPMENT_MAINTENANCE -> AppRoute.EQUIPMENT;
         };
 
         mainLayoutController.navigateTo(destination);
@@ -522,8 +500,6 @@ public class DashboardController {
     private static String categoryBadgeStyle(Category category) {
         return switch (category) {
             case MEMBERSHIP_EXPIRY -> "role-chip-staff";
-            case OUTSTANDING_FEE -> "role-chip-owner";
-            case EQUIPMENT_MAINTENANCE -> "badge-neutral";
         };
     }
 

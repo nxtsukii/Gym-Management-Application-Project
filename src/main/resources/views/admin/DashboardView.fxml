@@ -22,7 +22,7 @@
                    text="Welcome back, Gym Owner"
                    styleClass="card-title"
                    style="-fx-font-size: 17px;"/>
-            <Label text="Review active operational alerts across memberships, outstanding fees, and gym equipment."
+            <Label text="Review memberships expiring soon or recently expired."
                    wrapText="true"
                    styleClass="card-subtitle"/>
         </VBox>
@@ -63,38 +63,6 @@
             </HBox>
             <Label fx:id="membershipCountLabel" text="0" styleClass="alert-card-count"/>
             <Label fx:id="membershipMetaLabel" text="0 overdue · 0 warning" styleClass="alert-card-meta"/>
-        </VBox>
-
-        <!-- Outstanding Fees -->
-        <VBox fx:id="feeCard"
-              spacing="6.0"
-              HBox.hgrow="ALWAYS"
-              maxWidth="Infinity"
-              onMouseClicked="#handleFilterOutstandingFee"
-              styleClass="card, alert-summary-card">
-            <HBox alignment="CENTER_LEFT" spacing="8.0">
-                <Label text="OUTSTANDING FEES" styleClass="detail-label"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <Label text="Payments" styleClass="badge-neutral"/>
-            </HBox>
-            <Label fx:id="feeCountLabel" text="0" styleClass="alert-card-count"/>
-            <Label fx:id="feeMetaLabel" text="0 overdue · 0 warning" styleClass="alert-card-meta"/>
-        </VBox>
-
-        <!-- Equipment Requiring Maintenance -->
-        <VBox fx:id="equipmentCard"
-              spacing="6.0"
-              HBox.hgrow="ALWAYS"
-              maxWidth="Infinity"
-              onMouseClicked="#handleFilterEquipmentMaintenance"
-              styleClass="card, alert-summary-card">
-            <HBox alignment="CENTER_LEFT" spacing="8.0">
-                <Label text="EQUIPMENT MAINTENANCE" styleClass="detail-label"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <Label text="Equipment" styleClass="badge-neutral"/>
-            </HBox>
-            <Label fx:id="equipmentCountLabel" text="0" styleClass="alert-card-count"/>
-            <Label fx:id="equipmentMetaLabel" text="0 overdue · 0 warning" styleClass="alert-card-meta"/>
         </VBox>
 
         <!-- All Alerts Reset Toggle Card -->
