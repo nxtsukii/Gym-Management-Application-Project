@@ -29,6 +29,7 @@ public class MembershipFormDialogController {
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
     private static final NumberFormat VND_FORMATTER = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
+    private static final String MEMBER_SEARCH_PROMPT = "Search by Member ID, name, or phone...";
 
     @FXML
     private Label dialogTitleLabel;
@@ -69,6 +70,7 @@ public class MembershipFormDialogController {
 
         // Filter memberComboBox instantaneously as the user types in memberSearchField
         if (memberSearchField != null) {
+            memberSearchField.setPromptText(MEMBER_SEARCH_PROMPT);
             memberSearchField.textProperty().addListener(
                     (obs, oldQuery, newQuery) -> applyMemberFilter(newQuery));
         }
@@ -127,6 +129,7 @@ public class MembershipFormDialogController {
         memberComboBox.setValue(null);
         memberComboBox.setPromptText("Select a member");
         if (memberSearchField != null) {
+            memberSearchField.setPromptText(MEMBER_SEARCH_PROMPT);
             memberSearchField.clear();
         }
 

@@ -1,14 +1,18 @@
 package com.gym.app.controllers;
 
-import java.math.BigDecimal;
-import java.text.NumberFormat;
+import java.sql.SQLException;
+import java.util.Comparator;
 import java.util.Locale;
-import java.util.function.UnaryOperator;
+import java.util.Objects;
 
+import com.gym.app.database.DatabaseConnection;
+import com.gym.app.domain.PersonnelDraft;
 import com.gym.app.models.Personnel;
-import com.gym.app.services.StubPersonnelService;
+import com.gym.app.repository.JdbcPersonnelRepository;
+import com.gym.app.services.PersonnelService;
 import com.gym.app.utils.AlertUtil;
 
+import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
@@ -23,7 +27,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextFormatter;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
@@ -37,8 +40,13 @@ public class PersonnelController {
     private static final String STATUS_ON_LEAVE = "On Leave";
     private static final String STATUS_INACTIVE = "Inactive";
 
+    private static final String ID_ASSIGNED_ON_CREATE = "Assigned when saved";
     private static final String ERROR_STYLE_CLASS = "input-field-error";
-    private static final NumberFormat VND_FORMATTER = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
+
+    private static final int MAX_FULL_NAME_LENGTH = 100;
+    private static final int MAX_PHONE_LENGTH = 20;
+    private static final int MAX_EMAIL_LENGTH = 100;
+    private static final int MAX_ROLE_DETAIL_LENGTH = 100;
 
     private enum FormMode {
         NONE,
@@ -77,9 +85,6 @@ public class PersonnelController {
 
     @FXML
     private TableColumn<Personnel, String> specialtyShiftColumn;
-
-    @FXML
-    private TableColumn<Personnel, Double> payRateColumn;
 
     @FXML
     private TableColumn<Personnel, String> statusColumn;
@@ -125,12 +130,6 @@ public class PersonnelController {
     private Label phoneErrorLabel;
 
     @FXML
-    private TextField formPayRateField;
-
-    @FXML
-    private Label payRateErrorLabel;
-
-    @FXML
     private TextField formEmailField;
 
     @FXML
@@ -138,6 +137,9 @@ public class PersonnelController {
 
     @FXML
     private VBox specialtyFieldContainer;
+
+    @FXML
+    private Label specialtyFieldLabel;
 
     @FXML
     private TextField formSpecialtyShiftField;
@@ -157,12 +159,39 @@ public class PersonnelController {
     @FXML
     private Button deleteButton;
 
-    private final StubPersonnelService personnelService = new StubPersonnelService();
-    private ObservableList<Personnel> masterPersonnelList;
+    private final ListChangeListener<Personnel> personnelListListener = change -> updatePersonnelCount();
+
+    private PersonnelService personnelService;
+    private ObservableList<Personnel> masterPersonnelList = FXCollections.observableArrayList();
     private FilteredList<Personnel> filteredPersonnelList;
 
     private FormMode currentMode = FormMode.NONE;
     private Personnel selectedPersonnel;
+    private boolean populatingForm;
+
+    public PersonnelController() {
+        this(createDatabasePersonnelService());
+    }
+
+    public PersonnelController(PersonnelService personnelService) {
+        this.personnelService = Objects.requireNonNull(
+                personnelService, "Personnel service must not be null.");
+    }
+
+    private static PersonnelService createDatabasePersonnelService() {
+        return new PersonnelService(new JdbcPersonnelRepository(new DatabaseConnection()));
+    }
+
+    public void setSharedData(ObservableList<Personnel> sharedPersonnel, PersonnelService service) {
+        if (masterPersonnelList != null) {
+            masterPersonnelList.removeListener(personnelListListener);
+        }
+        masterPersonnelList = Objects.requireNonNull(
+                sharedPersonnel, "Shared personnel data must not be null.");
+        personnelService = Objects.requireNonNull(
+                service, "Personnel service must not be null.");
+        bindTablePipeline();
+    }
 
     @FXML
     public void initialize() {
@@ -184,23 +213,18 @@ public class PersonnelController {
     private void configureFormControls() {
         formPositionComboBox.getItems().setAll(ROLE_STAFF, ROLE_PT);
         formStatusComboBox.getItems().setAll(STATUS_ACTIVE, STATUS_ON_LEAVE, STATUS_INACTIVE);
-
-        // Restrict Pay Rate input to non-negative decimal numbers at keystroke level
-        UnaryOperator<TextFormatter.Change> numericFilter = change -> change.getControlNewText()
-                .matches("\\d*(\\.\\d*)?") ? change : null;
-        formPayRateField.setTextFormatter(new TextFormatter<>(numericFilter));
     }
 
     private void setupTableColumns() {
         idColumn.setCellValueFactory(cellData -> cellData.getValue().personnelIdProperty());
+        idColumn.setComparator(createNumericIdComparator());
         nameColumn.setCellValueFactory(cellData -> cellData.getValue().fullNameProperty());
         positionColumn.setCellValueFactory(cellData -> cellData.getValue().positionProperty());
         phoneColumn.setCellValueFactory(cellData -> cellData.getValue().phoneProperty());
         specialtyShiftColumn.setCellValueFactory(cellData -> cellData.getValue().specialtyOrShiftProperty());
-        payRateColumn.setCellValueFactory(cellData -> cellData.getValue().payRateProperty().asObject());
         statusColumn.setCellValueFactory(cellData -> cellData.getValue().statusProperty());
 
-        // Render "-" cleanly when a Staff record has no Personal Trainer specialty
+        // Render "-" cleanly when a Staff or Personal Trainer record has no shift/specialty
         specialtyShiftColumn.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String value, boolean empty) {
@@ -209,19 +233,6 @@ public class PersonnelController {
                     setText(null);
                 } else {
                     setText(value == null || value.isBlank() ? "-" : value);
-                }
-            }
-        });
-
-        // Format numeric VND pay rate cleanly while preserving numeric column sorting
-        payRateColumn.setCellFactory(col -> new TableCell<>() {
-            @Override
-            protected void updateItem(Double rate, boolean empty) {
-                super.updateItem(rate, empty);
-                if (empty || rate == null) {
-                    setText(null);
-                } else {
-                    setText(VND_FORMATTER.format(rate) + " VND/hr");
                 }
             }
         });
@@ -250,7 +261,10 @@ public class PersonnelController {
 
     // Wires ObservableList -> FilteredList -> SortedList and binds table comparator
     private void bindTablePipeline() {
-        masterPersonnelList = personnelService.getAllPersonnel();
+        if (masterPersonnelList == null) {
+            masterPersonnelList = FXCollections.observableArrayList();
+        }
+        masterPersonnelList.removeListener(personnelListListener);
         filteredPersonnelList = new FilteredList<>(masterPersonnelList, person -> true);
 
         SortedList<Personnel> sortedPersonnelList = new SortedList<>(filteredPersonnelList);
@@ -259,7 +273,7 @@ public class PersonnelController {
         personnelTable.setItems(sortedPersonnelList);
         updatePersonnelCount();
 
-        masterPersonnelList.addListener((ListChangeListener<Personnel>) change -> updatePersonnelCount());
+        masterPersonnelList.addListener(personnelListListener);
     }
 
     // Re-evaluates active keyword & role filters immediately on user input
@@ -280,12 +294,18 @@ public class PersonnelController {
                 });
     }
 
-    // Wires dynamic Specialty field toggling and auto-clearing inline error states
+    // Wires dynamic role-detail field toggling and auto-clearing inline error states
     private void bindConditionalAndValidationListeners() {
         formPositionComboBox.valueProperty().addListener((obs, oldPos, newPos) -> {
             clearFieldError(formPositionComboBox, positionErrorLabel);
             hideFormValidation();
-            updateSpecialtyFieldVisibility(newPos);
+            if (!populatingForm
+                    && oldPos != null
+                    && newPos != null
+                    && !oldPos.equalsIgnoreCase(newPos)) {
+                formSpecialtyShiftField.clear();
+            }
+            updateRoleDetailField(newPos);
         });
 
         formStatusComboBox.valueProperty().addListener((obs, oldStatus, newStatus) -> {
@@ -303,11 +323,6 @@ public class PersonnelController {
             hideFormValidation();
         });
 
-        formPayRateField.textProperty().addListener((obs, oldVal, newVal) -> {
-            clearFieldError(formPayRateField, payRateErrorLabel);
-            hideFormValidation();
-        });
-
         formEmailField.textProperty().addListener((obs, oldVal, newVal) -> {
             clearFieldError(formEmailField, emailErrorLabel);
             hideFormValidation();
@@ -320,18 +335,31 @@ public class PersonnelController {
     }
 
     /**
-     * Dynamically shows and enables the Specialty field ONLY when Position is
-     * set to "Personal Trainer". Collapses and disables it for "Staff" or null.
+     * Toggles the role-specific detail input to match chk_personnel_role_detail:
+     * - STAFF: shows optional Staff Shift (staffShift), keeping trainerSpecialty null.
+     * - PERSONAL_TRAINER: shows optional Trainer Specialty (trainerSpecialty), keeping staffShift null.
      */
-    private void updateSpecialtyFieldVisibility(String position) {
-        boolean isPersonalTrainer = ROLE_PT.equalsIgnoreCase(safeText(position));
+    private void updateRoleDetailField(String position) {
+        String normalizedPosition = safeText(position);
+        boolean isStaff = ROLE_STAFF.equalsIgnoreCase(normalizedPosition);
+        boolean isPersonalTrainer = ROLE_PT.equalsIgnoreCase(normalizedPosition);
+        boolean showRoleDetail = isStaff || isPersonalTrainer;
 
-        specialtyFieldContainer.setVisible(isPersonalTrainer);
-        specialtyFieldContainer.setManaged(isPersonalTrainer);
-        formSpecialtyShiftField.setDisable(!isPersonalTrainer);
+        specialtyFieldContainer.setVisible(showRoleDetail);
+        specialtyFieldContainer.setManaged(showRoleDetail);
+        formSpecialtyShiftField.setDisable(!showRoleDetail);
+        clearFieldError(formSpecialtyShiftField, specialtyErrorLabel);
 
-        if (!isPersonalTrainer) {
-            clearFieldError(formSpecialtyShiftField, specialtyErrorLabel);
+        if (isStaff) {
+            if (specialtyFieldLabel != null) {
+                specialtyFieldLabel.setText("STAFF SHIFT");
+            }
+            formSpecialtyShiftField.setPromptText("e.g. Morning (06:00 - 14:00) (Optional)");
+        } else if (isPersonalTrainer) {
+            if (specialtyFieldLabel != null) {
+                specialtyFieldLabel.setText("TRAINER SPECIALTY");
+            }
+            formSpecialtyShiftField.setPromptText("e.g. Strength & Hypertrophy (Optional)");
         }
     }
 
@@ -364,6 +392,7 @@ public class PersonnelController {
             return containsIgnoreCase(person.getPersonnelId(), normalizedQuery)
                     || containsIgnoreCase(person.getFullName(), normalizedQuery)
                     || containsIgnoreCase(person.getPhone(), normalizedQuery)
+                    || containsIgnoreCase(person.getEmail(), normalizedQuery)
                     || containsIgnoreCase(person.getSpecialtyOrShift(), normalizedQuery);
         });
 
@@ -385,7 +414,7 @@ public class PersonnelController {
         hideBanner();
     }
 
-    // Enters Create mode with an auto-generated unique Personnel ID
+    // Enters Create mode with a database-assigned ID placeholder
     @FXML
     private void handleNewPersonnel() {
         personnelTable.getSelectionModel().clearSelection();
@@ -409,11 +438,17 @@ public class PersonnelController {
         deleteButton.setVisible(false);
         deleteButton.setManaged(false);
 
-        formPersonnelIdField.setText(generateNextPersonnelId());
-        clearEditableInputs();
-        formPositionComboBox.setValue(ROLE_STAFF);
-        formStatusComboBox.setValue(STATUS_ACTIVE);
-        updateSpecialtyFieldVisibility(ROLE_STAFF);
+        populatingForm = true;
+        try {
+            formPersonnelIdField.setText(ID_ASSIGNED_ON_CREATE);
+            formPersonnelIdField.setDisable(true);
+            clearEditableInputs();
+            formPositionComboBox.setValue(ROLE_STAFF);
+            formStatusComboBox.setValue(STATUS_ACTIVE);
+            updateRoleDetailField(ROLE_STAFF);
+        } finally {
+            populatingForm = false;
+        }
 
         formFullNameField.requestFocus();
     }
@@ -425,14 +460,19 @@ public class PersonnelController {
         hideFormValidation();
         clearEditableInputs();
 
-        if (currentMode == FormMode.CREATE) {
-            formPositionComboBox.setValue(ROLE_STAFF);
-            formStatusComboBox.setValue(STATUS_ACTIVE);
-            updateSpecialtyFieldVisibility(ROLE_STAFF);
-        } else {
-            formPositionComboBox.setValue(null);
-            formStatusComboBox.setValue(null);
-            updateSpecialtyFieldVisibility(null);
+        populatingForm = true;
+        try {
+            if (currentMode == FormMode.CREATE) {
+                formPositionComboBox.setValue(ROLE_STAFF);
+                formStatusComboBox.setValue(STATUS_ACTIVE);
+                updateRoleDetailField(ROLE_STAFF);
+            } else {
+                formPositionComboBox.setValue(null);
+                formStatusComboBox.setValue(null);
+                updateRoleDetailField(null);
+            }
+        } finally {
+            populatingForm = false;
         }
 
         formFullNameField.requestFocus();
@@ -441,7 +481,6 @@ public class PersonnelController {
     private void clearEditableInputs() {
         formFullNameField.clear();
         formPhoneField.clear();
-        formPayRateField.clear();
         formEmailField.clear();
         formSpecialtyShiftField.clear();
     }
@@ -484,24 +523,24 @@ public class PersonnelController {
         deleteButton.setVisible(true);
         deleteButton.setManaged(true);
 
-        formPersonnelIdField.setText(safeText(person.getPersonnelId()));
-        formFullNameField.setText(safeText(person.getFullName()));
-        formPositionComboBox.setValue(person.getPosition());
-        formStatusComboBox.setValue(person.getStatus());
-        formPhoneField.setText(safeText(person.getPhone()));
-        formPayRateField.setText(
-                BigDecimal.valueOf(person.getPayRate()).stripTrailingZeros().toPlainString());
-        formEmailField.setText(safeText(person.getEmail()));
+        populatingForm = true;
+        try {
+            formPersonnelIdField.setText(safeText(person.getPersonnelId()));
+            formPersonnelIdField.setDisable(false);
+            formFullNameField.setText(safeText(person.getFullName()));
+            formPositionComboBox.setValue(person.getPosition());
+            formStatusComboBox.setValue(person.getStatus());
+            formPhoneField.setText(safeText(person.getPhone()));
+            formEmailField.setText(safeText(person.getEmail()));
 
-        updateSpecialtyFieldVisibility(person.getPosition());
-        if (ROLE_PT.equalsIgnoreCase(safeText(person.getPosition()))) {
+            updateRoleDetailField(person.getPosition());
             formSpecialtyShiftField.setText(safeText(person.getSpecialtyOrShift()));
-        } else {
-            formSpecialtyShiftField.clear();
+        } finally {
+            populatingForm = false;
         }
     }
 
-    // Handles both Create and Update after strict inline validation
+    // Handles both Create and Update against MySQL after strict inline validation
     @FXML
     private void handleSavePersonnel() {
         if (currentMode == FormMode.NONE) {
@@ -517,76 +556,79 @@ public class PersonnelController {
             return;
         }
 
-        String personnelId = safeText(formPersonnelIdField.getText());
         String fullName = safeText(formFullNameField.getText());
         String position = formPositionComboBox.getValue();
         String status = formStatusComboBox.getValue();
         String phone = safeText(formPhoneField.getText());
         String email = safeText(formEmailField.getText());
-        double payRate = Double.parseDouble(safeText(formPayRateField.getText()));
-        String specialty = ROLE_PT.equalsIgnoreCase(position)
-                ? safeText(formSpecialtyShiftField.getText())
-                : "";
+        String roleDetail = safeText(formSpecialtyShiftField.getText());
 
         if (currentMode == FormMode.CREATE) {
-            if (personnelService.isDuplicateId(personnelId, null)) {
-                personnelId = generateNextPersonnelId();
-                formPersonnelIdField.setText(personnelId);
-            }
+            try {
+                PersonnelDraft draft = DatabaseModelMapper.toPersonnelDraft(
+                        fullName, phone, email, position, status, roleDetail);
+                com.gym.app.domain.Personnel createdDomain = personnelService.createPersonnel(draft);
+                Personnel created = DatabaseModelMapper.toUi(createdDomain);
 
-            Personnel created = new Personnel(
-                    personnelId,
-                    fullName,
-                    position,
-                    phone,
-                    email,
-                    specialty,
-                    payRate,
-                    status);
+                masterPersonnelList.add(created);
+                applyFilters();
 
-            masterPersonnelList.add(created);
-            applyFilters();
-
-            if (filteredPersonnelList.contains(created)) {
-                personnelTable.getSelectionModel().select(created);
-                personnelTable.scrollTo(created);
-                showBanner("Created " + position + " record " + created.getPersonnelId()
-                        + " (" + created.getFullName() + ").", "banner-success");
-            } else {
-                enterEmptyState();
-                showBanner("Created " + created.getPersonnelId() + " (" + created.getFullName()
-                        + "), currently hidden by the active search/role filter.", "banner-info");
+                if (filteredPersonnelList.contains(created)) {
+                    personnelTable.getSelectionModel().select(created);
+                    personnelTable.scrollTo(created);
+                    showBanner("Created " + position + " record " + created.getPersonnelId()
+                            + " (" + created.getFullName() + ").", "banner-success");
+                } else {
+                    enterEmptyState();
+                    showBanner("Created " + created.getPersonnelId() + " (" + created.getFullName()
+                            + "), currently hidden by the active search/role filter.", "banner-info");
+                }
+            } catch (SQLException | RuntimeException e) {
+                showBanner("Unable to create personnel record: " + e.getMessage(), "banner-error");
             }
             return;
         }
 
-        // Update existing record
-        selectedPersonnel.setFullName(fullName);
-        selectedPersonnel.setPosition(position);
-        selectedPersonnel.setStatus(status);
-        selectedPersonnel.setPhone(phone);
-        selectedPersonnel.setEmail(email);
-        selectedPersonnel.setSpecialtyOrShift(specialty);
-        selectedPersonnel.setPayRate(payRate);
+        // Update existing record in MySQL
+        try {
+            long personnelId = parsePersonnelId(selectedPersonnel.getPersonnelId());
+            com.gym.app.domain.Personnel updatedDomain = DatabaseModelMapper.toDomain(
+                    personnelId, fullName, phone, email, position, status, roleDetail);
+            int affectedRows = personnelService.updatePersonnel(updatedDomain);
+            if (affectedRows == 0) {
+                showBanner("Unable to update personnel record: record no longer exists in the database.",
+                        "banner-error");
+                return;
+            }
 
-        Personnel updatedRecord = selectedPersonnel;
-        personnelTable.refresh();
-        applyFilters();
+            Personnel mappedUi = DatabaseModelMapper.toUi(updatedDomain);
+            selectedPersonnel.setFullName(mappedUi.getFullName());
+            selectedPersonnel.setPosition(mappedUi.getPosition());
+            selectedPersonnel.setStatus(mappedUi.getStatus());
+            selectedPersonnel.setPhone(mappedUi.getPhone());
+            selectedPersonnel.setEmail(mappedUi.getEmail());
+            selectedPersonnel.setSpecialtyOrShift(mappedUi.getSpecialtyOrShift());
 
-        if (filteredPersonnelList.contains(updatedRecord)) {
-            personnelTable.getSelectionModel().select(updatedRecord);
-            showBanner("Updated personnel record " + updatedRecord.getPersonnelId()
-                    + " (" + updatedRecord.getFullName() + ").", "banner-success");
-        } else {
-            personnelTable.getSelectionModel().clearSelection();
-            enterEmptyState();
-            showBanner("Updated " + updatedRecord.getPersonnelId() + " (" + updatedRecord.getFullName()
-                    + "); record is now hidden by the active search/role filter.", "banner-info");
+            Personnel updatedRecord = selectedPersonnel;
+            personnelTable.refresh();
+            applyFilters();
+
+            if (filteredPersonnelList.contains(updatedRecord)) {
+                personnelTable.getSelectionModel().select(updatedRecord);
+                showBanner("Updated personnel record " + updatedRecord.getPersonnelId()
+                        + " (" + updatedRecord.getFullName() + ").", "banner-success");
+            } else {
+                personnelTable.getSelectionModel().clearSelection();
+                enterEmptyState();
+                showBanner("Updated " + updatedRecord.getPersonnelId() + " (" + updatedRecord.getFullName()
+                        + "); record is now hidden by the active search/role filter.", "banner-info");
+            }
+        } catch (SQLException | RuntimeException e) {
+            showBanner("Unable to update personnel record: " + e.getMessage(), "banner-error");
         }
     }
 
-    // Handles Deactivate / Delete gated behind
-    // AlertUtil.showConfirmation(...)
+    // Handles hard delete in MySQL gated behind AlertUtil.showConfirmation(...)
     @FXML
     private void handleDeletePersonnel() {
         if (currentMode != FormMode.EDIT || selectedPersonnel == null) {
@@ -599,20 +641,32 @@ public class PersonnelController {
                 resolveWindow(),
                 "Delete Personnel Record",
                 "Delete " + target.getFullName() + " (" + target.getPersonnelId() + ")?",
-                "This removes the " + target.getPosition() + " record from the in-memory directory. "
+                "This permanently deletes the " + target.getPosition() + " record from the database. "
                         + "If you only wish to suspend access temporarily, change Status to 'Inactive' and click Save Changes.");
 
         if (!confirmed) {
             return;
         }
 
-        String deletedSummary = target.getPersonnelId() + " (" + target.getFullName() + ")";
-        masterPersonnelList.remove(target);
-        personnelTable.getSelectionModel().clearSelection();
-        enterEmptyState();
-        applyFilters();
+        try {
+            long personnelId = parsePersonnelId(target.getPersonnelId());
+            int deletedRows = personnelService.deletePersonnel(personnelId);
+            if (deletedRows == 0) {
+                showBanner("Unable to delete personnel record: record no longer exists in the database.",
+                        "banner-error");
+                return;
+            }
 
-        showBanner("Deleted personnel record " + deletedSummary + ".", "banner-info");
+            String deletedSummary = target.getPersonnelId() + " (" + target.getFullName() + ")";
+            masterPersonnelList.remove(target);
+            personnelTable.getSelectionModel().clearSelection();
+            enterEmptyState();
+            applyFilters();
+
+            showBanner("Deleted personnel record " + deletedSummary + ".", "banner-info");
+        } catch (SQLException | RuntimeException e) {
+            showBanner("Unable to delete personnel record: " + e.getMessage(), "banner-error");
+        }
     }
 
     /**
@@ -629,6 +683,11 @@ public class PersonnelController {
         String fullName = safeText(formFullNameField.getText());
         if (fullName.isEmpty()) {
             markFieldError(formFullNameField, nameErrorLabel, "Full name is required.");
+            firstInvalidControl = formFullNameField;
+            errorCount++;
+        } else if (fullName.length() > MAX_FULL_NAME_LENGTH) {
+            markFieldError(formFullNameField, nameErrorLabel,
+                    "Full name must be at most " + MAX_FULL_NAME_LENGTH + " characters.");
             firstInvalidControl = formFullNameField;
             errorCount++;
         } else if (!fullName.matches(".*[\\p{L}].*")) {
@@ -663,7 +722,10 @@ public class PersonnelController {
                 firstInvalidControl = formPhoneField;
             }
             errorCount++;
-        } else if (!phone.matches("[0-9+\\-\\s]+") || digitsOnly.length() < 8 || digitsOnly.length() > 15) {
+        } else if (phone.length() > MAX_PHONE_LENGTH
+                || !phone.matches("[0-9+\\-\\s]+")
+                || digitsOnly.length() < 8
+                || digitsOnly.length() > 15) {
             markFieldError(formPhoneField, phoneErrorLabel, "Enter a valid phone number (8–15 digits).");
             if (firstInvalidControl == null) {
                 firstInvalidControl = formPhoneField;
@@ -677,52 +739,36 @@ public class PersonnelController {
             errorCount++;
         }
 
-        String payRateText = safeText(formPayRateField.getText());
-        if (payRateText.isEmpty()) {
-            markFieldError(formPayRateField, payRateErrorLabel, "Pay rate is required.");
-            if (firstInvalidControl == null) {
-                firstInvalidControl = formPayRateField;
-            }
-            errorCount++;
-        } else {
-            try {
-                double parsedPayRate = Double.parseDouble(payRateText);
-                if (!Double.isFinite(parsedPayRate) || parsedPayRate < 0.0) {
-                    markFieldError(formPayRateField, payRateErrorLabel, "Pay rate must be 0 or greater.");
-                    if (firstInvalidControl == null) {
-                        firstInvalidControl = formPayRateField;
-                    }
-                    errorCount++;
-                }
-            } catch (NumberFormatException e) {
-                markFieldError(formPayRateField, payRateErrorLabel, "Enter a valid numeric pay rate.");
-                if (firstInvalidControl == null) {
-                    firstInvalidControl = formPayRateField;
-                }
-                errorCount++;
-            }
-        }
-
         String email = safeText(formEmailField.getText());
-        if (!email.isEmpty() && !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
-            markFieldError(formEmailField, emailErrorLabel, "Enter a valid email address or leave blank.");
-            if (firstInvalidControl == null) {
-                firstInvalidControl = formEmailField;
-            }
-            errorCount++;
-        }
-
-        // Specialty is required ONLY when Position is set to Personal Trainer
-        if (ROLE_PT.equalsIgnoreCase(safeText(position))) {
-            String specialty = safeText(formSpecialtyShiftField.getText());
-            if (specialty.isEmpty()) {
-                markFieldError(formSpecialtyShiftField, specialtyErrorLabel,
-                        "Specialty is required for Personal Trainers.");
+        if (!email.isEmpty()) {
+            if (email.length() > MAX_EMAIL_LENGTH) {
+                markFieldError(formEmailField, emailErrorLabel,
+                        "Email must be at most " + MAX_EMAIL_LENGTH + " characters.");
                 if (firstInvalidControl == null) {
-                    firstInvalidControl = formSpecialtyShiftField;
+                    firstInvalidControl = formEmailField;
+                }
+                errorCount++;
+            } else if (!email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+                markFieldError(formEmailField, emailErrorLabel, "Enter a valid email address or leave blank.");
+                if (firstInvalidControl == null) {
+                    firstInvalidControl = formEmailField;
                 }
                 errorCount++;
             }
+        }
+
+        // Staff Shift (STAFF) and Trainer Specialty (PERSONAL_TRAINER) are both optional (nullable in schema.sql)
+        String roleDetail = safeText(formSpecialtyShiftField.getText());
+        if (roleDetail.length() > MAX_ROLE_DETAIL_LENGTH) {
+            String fieldName = ROLE_PT.equalsIgnoreCase(safeText(position))
+                    ? "Trainer specialty"
+                    : "Staff shift";
+            markFieldError(formSpecialtyShiftField, specialtyErrorLabel,
+                    fieldName + " must be at most " + MAX_ROLE_DETAIL_LENGTH + " characters.");
+            if (firstInvalidControl == null) {
+                firstInvalidControl = formSpecialtyShiftField;
+            }
+            errorCount++;
         }
 
         if (errorCount > 0) {
@@ -744,22 +790,32 @@ public class PersonnelController {
                 .anyMatch(existingDigits -> !existingDigits.isEmpty() && existingDigits.equals(candidateDigits));
     }
 
-    private String generateNextPersonnelId() {
-        int maxNumber = 1000;
-        for (Personnel person : masterPersonnelList) {
-            String id = person.getPersonnelId();
-            if (id != null && id.toUpperCase(Locale.ROOT).startsWith("PER-")) {
-                try {
-                    int number = Integer.parseInt(id.substring(4).trim());
-                    if (number > maxNumber) {
-                        maxNumber = number;
-                    }
-                } catch (NumberFormatException ignored) {
-                    // Skip non-numeric suffixes
-                }
-            }
+    private static long parsePersonnelId(String rawId) {
+        String text = rawId == null ? "" : rawId.trim();
+        long parsed = Long.parseLong(text);
+        if (parsed <= 0) {
+            throw new IllegalArgumentException("Personnel ID must be positive.");
         }
-        return "PER-" + (maxNumber + 1);
+        return parsed;
+    }
+
+    private static Comparator<String> createNumericIdComparator() {
+        return (left, right) -> {
+            if (Objects.equals(left, right)) {
+                return 0;
+            }
+            if (left == null) {
+                return -1;
+            }
+            if (right == null) {
+                return 1;
+            }
+            try {
+                return Long.compare(Long.parseLong(left.trim()), Long.parseLong(right.trim()));
+            } catch (NumberFormatException ignored) {
+                return left.compareToIgnoreCase(right);
+            }
+        };
     }
 
     private void markFieldError(Control control, Label inlineErrorLabel, String message) {
@@ -783,7 +839,6 @@ public class PersonnelController {
         clearFieldError(formPositionComboBox, positionErrorLabel);
         clearFieldError(formStatusComboBox, statusErrorLabel);
         clearFieldError(formPhoneField, phoneErrorLabel);
-        clearFieldError(formPayRateField, payRateErrorLabel);
         clearFieldError(formEmailField, emailErrorLabel);
         clearFieldError(formSpecialtyShiftField, specialtyErrorLabel);
     }

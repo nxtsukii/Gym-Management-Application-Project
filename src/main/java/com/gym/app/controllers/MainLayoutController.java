@@ -15,14 +15,17 @@ import com.gym.app.models.CheckInRecord;
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
 import com.gym.app.models.PaymentRecord;
+import com.gym.app.models.Personnel;
 import com.gym.app.repository.JdbcAttendanceRepository;
 import com.gym.app.repository.JdbcMemberRepository;
 import com.gym.app.repository.JdbcMembershipRepository;
 import com.gym.app.repository.JdbcPaymentRepository;
+import com.gym.app.repository.JdbcPersonnelRepository;
 import com.gym.app.services.CheckInService;
 import com.gym.app.services.MemberService;
 import com.gym.app.services.MembershipService;
 import com.gym.app.services.PaymentService;
+import com.gym.app.services.PersonnelService;
 import com.gym.app.utils.AlertUtil;
 import com.gym.app.utils.SessionContext;
 import com.gym.app.utils.SessionContext.Role;
@@ -194,11 +197,13 @@ public class MainLayoutController {
     private final ObservableList<CheckInRecord> checkInRecords = FXCollections.observableArrayList();
     private final ObservableList<Membership> memberships = FXCollections.observableArrayList();
     private final ObservableList<PaymentRecord> paymentRecords = FXCollections.observableArrayList();
+    private final ObservableList<Personnel> personnelRecords = FXCollections.observableArrayList();
 
     private MemberService memberService;
     private MembershipService membershipService;
     private PaymentService paymentService;
     private CheckInService checkInService;
+    private PersonnelService personnelService;
     private AppRoute currentRoute;
     private boolean loggingOut;
 
@@ -236,6 +241,7 @@ public class MainLayoutController {
                 new JdbcMembershipRepository(databaseConnection));
         paymentService = new PaymentService(new JdbcPaymentRepository(databaseConnection));
         checkInService = new CheckInService(new JdbcAttendanceRepository(databaseConnection));
+        personnelService = new PersonnelService(new JdbcPersonnelRepository(databaseConnection));
 
         members.setAll(memberService.findAllMembers().stream()
                 .map(DatabaseModelMapper::toUi)
@@ -247,6 +253,9 @@ public class MainLayoutController {
                 .map(DatabaseModelMapper::toUi)
                 .toList());
         checkInRecords.setAll(checkInService.findAllCheckIns().stream()
+                .map(DatabaseModelMapper::toUi)
+                .toList());
+        personnelRecords.setAll(personnelService.findAllPersonnel().stream()
                 .map(DatabaseModelMapper::toUi)
                 .toList());
     }
@@ -425,6 +434,8 @@ public class MainLayoutController {
                         members, memberships, checkInRecords, checkInService);
             } else if (controller instanceof PaymentManagementController paymentController) {
                 paymentController.setSharedData(members, memberships, paymentRecords);
+            } else if (controller instanceof PersonnelController personnelController) {
+                personnelController.setSharedData(personnelRecords, personnelService);
             } else if (controller instanceof DashboardController dashboardController) {
                 dashboardController.setMainLayoutController(this);
             }
@@ -493,6 +504,7 @@ public class MainLayoutController {
         checkInRecords.clear();
         memberships.clear();
         paymentRecords.clear();
+        personnelRecords.clear();
 
         performLogoutRedirect();
     }
@@ -572,5 +584,9 @@ public class MainLayoutController {
 
     public ObservableList<PaymentRecord> getPaymentRecords() {
         return paymentRecords;
+    }
+
+    public ObservableList<Personnel> getPersonnelRecords() {
+        return personnelRecords;
     }
 }

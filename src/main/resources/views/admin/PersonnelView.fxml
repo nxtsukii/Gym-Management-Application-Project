@@ -21,14 +21,14 @@
     <!-- Top Filter Bar: Instant Keyword Search + Role Filter ComboBox -->
     <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="card">
         <TextField fx:id="searchField"
-                   promptText="Instant search by ID, full name, phone, or specialty/shift..."
+                   promptText="Instant search by ID, full name, phone, email, or shift/specialty..."
                    HBox.hgrow="ALWAYS"
                    styleClass="search-field"/>
 
         <ComboBox fx:id="roleFilterComboBox"
                   prefWidth="185.0"
                   minWidth="165.0"
-                  promptText="Filter by Role"
+                  promptText="Filter by Position"
                   styleClass="form-combo"/>
 
         <Button text="Reset"
@@ -44,12 +44,12 @@
            maxWidth="Infinity"
            wrapText="true"/>
 
-    <!-- Split-Pane Layout: Left/Center Personnel TableView + Right CRUD Form -->
-    <SplitPane dividerPositions="0.65"
+    <!-- Split-Pane Layout: Left Personnel Directory TableView + Right Personnel CRUD Form -->
+    <SplitPane dividerPositions="0.64"
                VBox.vgrow="ALWAYS"
                style="-fx-background-color: transparent; -fx-padding: 0;">
 
-        <!-- Left / Center Pane: Personnel Directory Table -->
+        <!-- Left / Center Pane: Personnel Directory TableView -->
         <VBox spacing="12.0" minWidth="470.0" styleClass="card">
             <HBox alignment="CENTER_LEFT" spacing="10.0">
                 <Label text="Personnel Directory" styleClass="card-title"/>
@@ -62,29 +62,27 @@
             <TableView fx:id="personnelTable" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="idColumn" text="ID"
-                                 minWidth="92.0" prefWidth="100.0"/>
+                                 minWidth="75.0" prefWidth="85.0"/>
                     <TableColumn fx:id="nameColumn" text="Full Name"
-                                 minWidth="145.0" prefWidth="165.0"/>
+                                 minWidth="165.0" prefWidth="195.0"/>
                     <TableColumn fx:id="positionColumn" text="Position"
-                                 minWidth="125.0" prefWidth="135.0"/>
+                                 minWidth="135.0" prefWidth="150.0"/>
                     <TableColumn fx:id="phoneColumn" text="Phone"
-                                 minWidth="110.0" prefWidth="120.0"/>
-                    <TableColumn fx:id="specialtyShiftColumn" text="Specialty / Shift"
-                                 minWidth="175.0" prefWidth="210.0"/>
-                    <TableColumn fx:id="payRateColumn" text="Pay Rate"
-                                 minWidth="125.0" prefWidth="135.0"/>
+                                 minWidth="120.0" prefWidth="135.0"/>
+                    <TableColumn fx:id="specialtyShiftColumn" text="Shift / Specialty"
+                                 minWidth="175.0" prefWidth="215.0"/>
                     <TableColumn fx:id="statusColumn" text="Status"
-                                 minWidth="105.0" prefWidth="115.0"/>
+                                 minWidth="115.0" prefWidth="125.0"/>
                 </columns>
                 <placeholder>
-                    <Label text="No matching staff or personal trainers found."
+                    <Label text="No matching personnel records found."
                            styleClass="card-subtitle"/>
                 </placeholder>
             </TableView>
         </VBox>
 
-        <!-- Right Pane: Personnel Details & CRUD Form -->
-        <VBox minWidth="320.0" prefWidth="370.0" spacing="12.0" styleClass="card">
+        <!-- Right Pane: Personnel Details CRUD Form -->
+        <VBox minWidth="330.0" prefWidth="385.0" spacing="12.0" styleClass="card">
             <HBox alignment="CENTER_LEFT" spacing="8.0">
                 <Label text="Personnel Details" styleClass="card-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
@@ -100,12 +98,12 @@
 
             <Separator/>
 
-            <!-- Empty State Placeholder when no row is selected and not in Create mode -->
+            <!-- Empty State Placeholder when no record is selected and not in Create mode -->
             <VBox fx:id="emptyFormBox"
                   alignment="CENTER_LEFT"
                   spacing="12.0"
                   VBox.vgrow="ALWAYS">
-                <Label text="Select a staff member or personal trainer from the table to inspect or edit their record, or create a new personnel profile."
+                <Label text="Select a staff member or personal trainer from the directory table to edit their profile or delete the record."
                        wrapText="true"
                        styleClass="card-subtitle"/>
                 <Button text="+ New Personnel"
@@ -113,16 +111,16 @@
                         styleClass="action-primary-button"/>
             </VBox>
 
-            <!-- Scrollable Form Container for Create (FR-25), Update (FR-26), and Delete (FR-27) -->
+            <!-- Scrollable Form for Create / Edit / Delete -->
             <ScrollPane fx:id="formScrollPane"
                         fitToWidth="true"
                         managed="false"
                         visible="false"
                         VBox.vgrow="ALWAYS"
-                        style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;">
+                        style="-fx-background-color: transparent; -fx-background: transparent;">
                 <VBox spacing="10.0" style="-fx-padding: 2 4 6 2;">
 
-                    <!-- Read-only Auto-Generated / Assigned Personnel ID -->
+                    <!-- Read-only Database-Assigned Personnel ID -->
                     <VBox spacing="3.0">
                         <Label text="PERSONNEL ID" styleClass="detail-label"/>
                         <TextField fx:id="formPersonnelIdField"
@@ -132,11 +130,11 @@
                                    style="-fx-background-color: #f8fafc; -fx-text-fill: #667085;"/>
                     </VBox>
 
-                    <!-- Full Name + Inline Error State -->
+                    <!-- Full Name -->
                     <VBox spacing="3.0">
                         <Label text="FULL NAME *" styleClass="detail-label"/>
                         <TextField fx:id="formFullNameField"
-                                   promptText="e.g. Nguyen Van An"
+                                   promptText="e.g. Tran Minh Quan"
                                    styleClass="input-field"/>
                         <Label fx:id="nameErrorLabel"
                                text=""
@@ -147,7 +145,7 @@
                                style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
                     </VBox>
 
-                    <!-- Position & Status Row -->
+                    <!-- Position & Employment Status Row -->
                     <HBox spacing="10.0">
                         <VBox spacing="3.0" HBox.hgrow="ALWAYS">
                             <Label text="POSITION *" styleClass="detail-label"/>
@@ -180,42 +178,26 @@
                         </VBox>
                     </HBox>
 
-                    <!-- Phone & Pay Rate Row -->
-                    <HBox spacing="10.0">
-                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
-                            <Label text="PHONE *" styleClass="detail-label"/>
-                            <TextField fx:id="formPhoneField"
-                                       promptText="e.g. 0901234567"
-                                       styleClass="input-field"/>
-                            <Label fx:id="phoneErrorLabel"
-                                   text=""
-                                   managed="false"
-                                   visible="false"
-                                   wrapText="true"
-                                   styleClass="validation-message"
-                                   style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
-                        </VBox>
+                    <!-- Phone Number -->
+                    <VBox spacing="3.0">
+                        <Label text="PHONE *" styleClass="detail-label"/>
+                        <TextField fx:id="formPhoneField"
+                                   promptText="e.g. 0901112233"
+                                   styleClass="input-field"/>
+                        <Label fx:id="phoneErrorLabel"
+                               text=""
+                               managed="false"
+                               visible="false"
+                               wrapText="true"
+                               styleClass="validation-message"
+                               style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
+                    </VBox>
 
-                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
-                            <Label text="PAY RATE (VND/HR) *" styleClass="detail-label"/>
-                            <TextField fx:id="formPayRateField"
-                                       promptText="e.g. 150000"
-                                       styleClass="input-field"/>
-                            <Label fx:id="payRateErrorLabel"
-                                   text=""
-                                   managed="false"
-                                   visible="false"
-                                   wrapText="true"
-                                   styleClass="validation-message"
-                                   style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
-                        </VBox>
-                    </HBox>
-
-                    <!-- Optional Email Field -->
+                    <!-- Optional Email -->
                     <VBox spacing="3.0">
                         <Label text="EMAIL" styleClass="detail-label"/>
                         <TextField fx:id="formEmailField"
-                                   promptText="e.g. name@gym.vn"
+                                   promptText="e.g. name@gym.vn (Optional)"
                                    styleClass="input-field"/>
                         <Label fx:id="emailErrorLabel"
                                text=""
@@ -226,15 +208,13 @@
                                style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
                     </VBox>
 
-                    <!-- Conditional Field: Shown & Enabled ONLY when Position == "Personal Trainer" -->
-                    <VBox fx:id="specialtyFieldContainer"
-                          spacing="3.0"
-                          managed="false"
-                          visible="false">
-                        <Label text="SPECIALTY *" styleClass="detail-label"/>
+                    <!-- Role-Specific Detail: Staff Shift (STAFF) or Trainer Specialty (PERSONAL_TRAINER) -->
+                    <VBox fx:id="specialtyFieldContainer" spacing="3.0">
+                        <Label fx:id="specialtyFieldLabel"
+                               text="STAFF SHIFT"
+                               styleClass="detail-label"/>
                         <TextField fx:id="formSpecialtyShiftField"
-                                   disable="true"
-                                   promptText="e.g. Strength &amp; Hypertrophy"
+                                   promptText="e.g. Morning (06:00 - 14:00) (Optional)"
                                    styleClass="input-field"/>
                         <Label fx:id="specialtyErrorLabel"
                                text=""
@@ -245,7 +225,7 @@
                                style="-fx-padding: 1 0 0 0; -fx-font-size: 11px;"/>
                     </VBox>
 
-                    <!-- Form-Level Summary Validation Message -->
+                    <!-- Form-Level Validation Banner -->
                     <Label fx:id="formValidationLabel"
                            text=""
                            managed="false"
@@ -253,36 +233,32 @@
                            wrapText="true"
                            styleClass="validation-message"/>
 
-                    <!-- Right-Hand Form CRUD Actions -->
-                    <VBox spacing="8.0" style="-fx-padding: 6 0 0 0;">
-                        <HBox spacing="10.0">
-                            <Button fx:id="clearFormButton"
-                                    text="Clear Form"
-                                    onAction="#handleClearForm"
-                                    HBox.hgrow="ALWAYS"
-                                    maxWidth="Infinity"
-                                    styleClass="secondary-button"/>
-
-                            <Button fx:id="saveButton"
-                                    text="Save"
-                                    onAction="#handleSavePersonnel"
-                                    HBox.hgrow="ALWAYS"
-                                    maxWidth="Infinity"
-                                    styleClass="action-primary-button"/>
-                        </HBox>
-
-                        <Button fx:id="deleteButton"
-                                text="Deactivate / Delete Record"
-                                onAction="#handleDeletePersonnel"
-                                managed="false"
-                                visible="false"
-                                disable="true"
+                    <!-- Primary Action Buttons -->
+                    <HBox spacing="8.0" style="-fx-padding: 4 0 0 0;">
+                        <Button fx:id="clearFormButton"
+                                text="Clear"
+                                onAction="#handleClearForm"
+                                styleClass="secondary-button"/>
+                        <Button fx:id="saveButton"
+                                text="Save Changes"
+                                onAction="#handleSavePersonnel"
                                 maxWidth="Infinity"
-                                styleClass="danger-button"/>
-                    </VBox>
+                                HBox.hgrow="ALWAYS"
+                                styleClass="action-primary-button"/>
+                    </HBox>
+
+                    <!-- Destructive Action Button (Visible in Edit Mode Only) -->
+                    <Button fx:id="deleteButton"
+                            text="Delete Record"
+                            onAction="#handleDeletePersonnel"
+                            maxWidth="Infinity"
+                            managed="false"
+                            visible="false"
+                            styleClass="danger-button"/>
                 </VBox>
             </ScrollPane>
         </VBox>
 
     </SplitPane>
+
 </VBox>
