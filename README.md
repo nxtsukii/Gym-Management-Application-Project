@@ -15,6 +15,8 @@ Java 21, JavaFX, and MySQL application.
 2. In the Workbench editor only, change the database name in the first `CREATE DATABASE` and `USE` statements from `gym_management` to `gym_management_test`.
 3. Execute the script. It creates the tables; it does not delete existing databases or data. The MySQL account must be allowed to create databases and tables.
 
+The script defines a fresh schema; it does not migrate tables created from an older version. Existing databases need a schema migration before using the updated equipment and personnel repositories. Do not drop or overwrite a database containing data.
+
 Do not save database passwords in this repository. Use a MySQL account configured on your own computer.
 
 ## Run the application (PowerShell)
@@ -55,4 +57,4 @@ Integration tests only write to `gym_management_test`. They create randomized te
 
 ## Current database-backed features
 
-Members, memberships with matching payments, membership enable/disable, payment history, and check-ins use MySQL. The owner dashboard alerts and equipment/personnel screens are still demo/in-memory features.
+Members, memberships with matching payments, membership enable/disable, payment history, and check-ins use MySQL. The owner dashboard now derives membership expiry alerts from database records. Equipment and personnel JDBC repositories/services are implemented, but their screens still use demo/in-memory data until the FE forms are updated and connected. Equipment maintenance alerts are not shown on the dashboard yet.
