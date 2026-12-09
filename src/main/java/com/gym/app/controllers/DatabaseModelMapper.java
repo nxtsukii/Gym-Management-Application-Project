@@ -1,11 +1,15 @@
 package com.gym.app.controllers;
 
+import java.time.LocalDate;
 import java.util.Locale;
 
+import com.gym.app.domain.Equipment.MaintenanceStatus;
+import com.gym.app.domain.EquipmentDraft;
 import com.gym.app.domain.Personnel.PersonnelStatus;
 import com.gym.app.domain.Personnel.PersonnelType;
 import com.gym.app.domain.PersonnelDraft;
 import com.gym.app.models.CheckInRecord;
+import com.gym.app.models.Equipment;
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
 import com.gym.app.models.PaymentRecord;
@@ -127,6 +131,79 @@ final class DatabaseModelMapper {
                 personnel.getPosition(),
                 personnel.getStatus(),
                 personnel.getSpecialtyOrShift());
+    }
+
+    static Equipment toUi(com.gym.app.domain.Equipment equipment) {
+        LocalDate today = LocalDate.now();
+        return new Equipment(
+                equipment.equipmentId(),
+                equipment.equipmentName(),
+                equipment.category(),
+                equipment.location(),
+                equipment.registeredOn(),
+                equipment.purchaseDate(),
+                equipment.generalNotes(),
+                equipment.maintenanceRequired(),
+                equipment.maintenanceIntervalMonths(),
+                equipment.nextMaintenanceDate(),
+                equipment.lastMaintenanceDate(),
+                toUiEquipmentStatus(equipment.statusOn(today)),
+                equipment.retired());
+    }
+
+    static EquipmentDraft toEquipmentDraft(
+            String equipmentName,
+            String category,
+            String location,
+            LocalDate purchaseDate,
+            String generalNotes,
+            boolean maintenanceRequired,
+            Integer maintenanceIntervalMonths) {
+        return new EquipmentDraft(
+                equipmentName,
+                category,
+                location,
+                purchaseDate,
+                normalizeOptionalText(generalNotes),
+                maintenanceRequired,
+                maintenanceRequired ? maintenanceIntervalMonths : null);
+    }
+
+    static com.gym.app.domain.Equipment toDomain(Equipment equipment) {
+        boolean scheduled = equipment.isMaintenanceRequired();
+        MaintenanceStatus domainStatus = scheduled
+                ? toDomainEquipmentStatus(equipment.getStatus())
+                : MaintenanceStatus.OPERATING;
+        return new com.gym.app.domain.Equipment(
+                equipment.getEquipmentId(),
+                equipment.getName(),
+                equipment.getCategory(),
+                equipment.getLocationZone(),
+                equipment.getRegisteredOn(),
+                equipment.getPurchaseDate(),
+                normalizeOptionalText(equipment.getNotes()),
+                scheduled,
+                scheduled ? equipment.getMaintenanceIntervalMonths() : null,
+                scheduled ? equipment.getNextMaintenanceDate() : null,
+                equipment.getLastMaintenanceDate(),
+                domainStatus,
+                equipment.isRetired());
+    }
+
+    private static String toUiEquipmentStatus(MaintenanceStatus status) {
+        return switch (status) {
+            case OPERATING -> "Operating";
+            case UNDER_MAINTENANCE -> "Under Maintenance";
+        };
+    }
+
+    private static MaintenanceStatus toDomainEquipmentStatus(String status) {
+        String normalized = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
+        return switch (normalized) {
+            case "OPERATING" -> MaintenanceStatus.OPERATING;
+            case "UNDER MAINTENANCE", "UNDER_MAINTENANCE" -> MaintenanceStatus.UNDER_MAINTENANCE;
+            default -> throw new IllegalArgumentException("Unsupported equipment status: " + status);
+        };
     }
 
     private static String toUiPosition(PersonnelType personnelType) {
