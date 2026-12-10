@@ -250,8 +250,19 @@ public class EquipmentController {
     @FXML
     private Button logMaintenanceButton;
 
+    @FXML
+    private TableView<EquipmentMaintenanceRecord> maintenanceHistoryTable;
+
+    @FXML
+    private TableColumn<EquipmentMaintenanceRecord, LocalDate> maintenanceHistoryDateColumn;
+
+    @FXML
+    private TableColumn<EquipmentMaintenanceRecord, String> maintenanceHistoryNotesColumn;
+
     private final EquipmentService equipmentService;
     private final ObservableList<Equipment> masterEquipmentList = FXCollections.observableArrayList();
+    private final ObservableList<EquipmentMaintenanceRecord> maintenanceHistory =
+            FXCollections.observableArrayList();
     private FilteredList<Equipment> filteredEquipmentList;
 
     private FormMode currentMode = FormMode.NONE;
@@ -335,6 +346,32 @@ public class EquipmentController {
         nextMaintenanceColumn.setCellValueFactory(cellData -> cellData.getValue().nextMaintenanceDateProperty());
         statusColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(
                 cellData.getValue().getEffectiveStatus(LocalDate.now())));
+        maintenanceHistoryDateColumn.setCellValueFactory(cellData ->
+                new ReadOnlyObjectWrapper<>(cellData.getValue().completedOn()));
+        maintenanceHistoryNotesColumn.setCellValueFactory(cellData ->
+                new ReadOnlyStringWrapper(cellData.getValue().notes()));
+        maintenanceHistoryNotesColumn.setCellFactory(column -> new TableCell<>() {
+            private final Label notesLabel = new Label();
+
+            {
+                notesLabel.setWrapText(true);
+                notesLabel.maxWidthProperty().bind(widthProperty().subtract(12));
+                setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            }
+
+            @Override
+            protected void updateItem(String notes, boolean empty) {
+                super.updateItem(notes, empty);
+                if (empty || notes == null) {
+                    setGraphic(null);
+                } else {
+                    notesLabel.setText(notes);
+                    setGraphic(notesLabel);
+                }
+            }
+        });
+        maintenanceHistoryTable.setItems(maintenanceHistory);
+        maintenanceHistoryTable.setPlaceholder(new Label("No maintenance records yet."));
 
         // Format Last Serviced LocalDate cleanly while preserving chronological sorting
         lastServicedColumn.setCellFactory(col -> createDateCell());
@@ -808,6 +845,7 @@ public class EquipmentController {
         hideFormValidation();
         clearAllMaintenanceErrors();
         hideMaintenanceValidation();
+        maintenanceHistory.clear();
         hideScheduleWarningBanner();
 
         emptyFormBox.setManaged(true);
@@ -914,9 +952,20 @@ public class EquipmentController {
                 : DATE_FORMATTER.format(asset.getNextMaintenanceDate()));
 
         maintDatePicker.setValue(today);
-        int interval = asset.getMaintenanceIntervalMonths() != null ? asset.getMaintenanceIntervalMonths() : 3;
-        maintNextDatePicker.setValue(today.plusMonths(interval));
+        maintNextDatePicker.setValue(null);
         maintNotesArea.clear();
+        loadMaintenanceHistory(asset.getEquipmentId());
+    }
+
+    private void loadMaintenanceHistory(long equipmentId) {
+        try {
+            maintenanceHistory.setAll(equipmentService.findMaintenanceHistory(equipmentId));
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE,
+                    "Unable to load maintenance history for equipment " + equipmentId + ".", e);
+            maintenanceHistory.clear();
+            showBanner("Unable to load maintenance history: " + e.getMessage(), "banner-error");
+        }
     }
 
     @FXML
@@ -940,11 +989,8 @@ public class EquipmentController {
         clearAllMaintenanceErrors();
         hideMaintenanceValidation();
         LocalDate today = LocalDate.now();
-        int interval = (selectedEquipment != null && selectedEquipment.getMaintenanceIntervalMonths() != null)
-                ? selectedEquipment.getMaintenanceIntervalMonths()
-                : 3;
         maintDatePicker.setValue(today);
-        maintNextDatePicker.setValue(today.plusMonths(interval));
+        maintNextDatePicker.setValue(null);
         maintNotesArea.clear();
         maintNotesArea.requestFocus();
     }
@@ -1210,7 +1256,9 @@ public class EquipmentController {
                 "Retire Equipment Asset",
                 "Retire " + target.getName() + " (#" + target.getEquipmentId() + ")?",
                 "This marks the equipment as retired and removes it from active gym inventory. "
-                        + "If the machine is awaiting repair, set Status to 'Under Maintenance' and click Save Changes instead.");
+                        + (target.isMaintenanceRequired()
+                                ? "If it needs repair, set Status to 'Under Maintenance' and click Save Changes instead."
+                                : "Broken equipment without a maintenance schedule should be retired."));
 
         if (!confirmed) {
             return;

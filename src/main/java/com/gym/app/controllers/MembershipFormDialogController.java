@@ -29,7 +29,7 @@ public class MembershipFormDialogController {
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
     private static final NumberFormat VND_FORMATTER = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
-    private static final String MEMBER_SEARCH_PROMPT = "Search by Member ID, name, or phone...";
+    private static final String MEMBER_SEARCH_PROMPT = "Search by Member ID, name, phone, or email...";
 
     @FXML
     private Label dialogTitleLabel;
@@ -157,17 +157,7 @@ public class MembershipFormDialogController {
                 ? ""
                 : rawQuery.trim().toLowerCase(Locale.ROOT);
 
-        filteredMembers.setPredicate(member -> {
-            if (member == null) {
-                return false;
-            }
-            if (normalizedQuery.isEmpty()) {
-                return true;
-            }
-            return Integer.toString(member.getMemberId()).contains(normalizedQuery)
-                    || containsIgnoreCase(member.getFullName(), normalizedQuery)
-                    || containsIgnoreCase(member.getPhone(), normalizedQuery);
-        });
+        filteredMembers.setPredicate(member -> matchesMemberSearch(member, normalizedQuery));
 
         // Clear selection if the previously chosen member no longer matches the active
         // filter
@@ -178,6 +168,22 @@ public class MembershipFormDialogController {
 
         memberComboBox.setPromptText(
                 filteredMembers.isEmpty() ? "No matching members" : "Select a member");
+    }
+
+    static boolean matchesMemberSearch(Member member, String rawQuery) {
+        if (member == null) {
+            return false;
+        }
+        String normalizedQuery = rawQuery == null
+                ? ""
+                : rawQuery.trim().toLowerCase(Locale.ROOT);
+        if (normalizedQuery.isEmpty()) {
+            return true;
+        }
+        return Integer.toString(member.getMemberId()).contains(normalizedQuery)
+                || containsIgnoreCase(member.getFullName(), normalizedQuery)
+                || containsIgnoreCase(member.getPhone(), normalizedQuery)
+                || containsIgnoreCase(member.getEmail(), normalizedQuery);
     }
 
     private static boolean containsIgnoreCase(String value, String normalizedQuery) {

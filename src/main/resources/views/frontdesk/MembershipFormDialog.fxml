@@ -45,7 +45,7 @@
             <VBox spacing="6.0">
                 <Label text="MEMBER *" styleClass="detail-label"/>
                 <TextField fx:id="memberSearchField"
-                           promptText="Search by Member ID, name, or phone..."
+                           promptText="Search by Member ID, name, phone, or email..."
                            styleClass="search-field"/>
                 <ComboBox fx:id="memberComboBox"
                           maxWidth="Infinity"

@@ -365,7 +365,8 @@
                             </VBox>
 
                             <VBox spacing="4.0">
-                                <Label text="NEXT SCHEDULED DATE (OPTIONAL OVERRIDE)" styleClass="detail-label"/>
+                                <Label text="NEXT SCHEDULED DATE (OPTIONAL OVERRIDE; BLANK USES COMPLETION DATE + INTERVAL)"
+                                       styleClass="detail-label"/>
                                 <HBox spacing="8.0" alignment="CENTER_LEFT">
                                     <DatePicker fx:id="maintNextDatePicker"
                                                 maxWidth="Infinity"
@@ -416,6 +417,22 @@
                                         onAction="#handleLogMaintenance"
                                         styleClass="success-button"/>
                             </HBox>
+
+                            <Separator/>
+                            <Label text="MAINTENANCE HISTORY" styleClass="detail-label"/>
+                            <TableView fx:id="maintenanceHistoryTable"
+                                       prefHeight="180.0"
+                                       minHeight="120.0"
+                                       VBox.vgrow="ALWAYS">
+                                <columns>
+                                    <TableColumn fx:id="maintenanceHistoryDateColumn"
+                                                 text="Completed"
+                                                 prefWidth="110.0"/>
+                                    <TableColumn fx:id="maintenanceHistoryNotesColumn"
+                                                 text="Notes"
+                                                 prefWidth="280.0"/>
+                                </columns>
+                            </TableView>
                         </VBox>
                     </ScrollPane>
                 </Tab>

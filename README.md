@@ -57,4 +57,4 @@ Integration tests only write to `gym_management_test`. They create randomized te
 
 ## Current database-backed features
 
-Members, memberships with matching payments, membership enable/disable, payment history, and check-ins use MySQL. The owner dashboard now derives membership expiry alerts from database records. Equipment and personnel JDBC repositories/services are implemented, but their screens still use demo/in-memory data until the FE forms are updated and connected. Equipment maintenance alerts are not shown on the dashboard yet.
+Members, memberships with matching payments, membership enable/disable, payment history, check-ins, Equipment, and Personnel use MySQL-backed services. The owner dashboard derives membership expiry alerts from database records. The Equipment screen shows routine-maintenance status, allows completion records to be entered, and displays maintenance history. Equipment maintenance alerts are shown in the Equipment screen; they are not included on the owner dashboard.
