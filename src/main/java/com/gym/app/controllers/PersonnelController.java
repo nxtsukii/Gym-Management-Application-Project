@@ -224,7 +224,8 @@ public class PersonnelController {
         specialtyShiftColumn.setCellValueFactory(cellData -> cellData.getValue().specialtyOrShiftProperty());
         statusColumn.setCellValueFactory(cellData -> cellData.getValue().statusProperty());
 
-        // Render "-" cleanly when a Staff or Personal Trainer record has no shift/specialty
+        // Render "-" cleanly when a Staff or Personal Trainer record has no
+        // shift/specialty
         specialtyShiftColumn.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String value, boolean empty) {
@@ -294,7 +295,8 @@ public class PersonnelController {
                 });
     }
 
-    // Wires dynamic role-detail field toggling and auto-clearing inline error states
+    // Wires dynamic role-detail field toggling and auto-clearing inline error
+    // states
     private void bindConditionalAndValidationListeners() {
         formPositionComboBox.valueProperty().addListener((obs, oldPos, newPos) -> {
             clearFieldError(formPositionComboBox, positionErrorLabel);
@@ -336,8 +338,10 @@ public class PersonnelController {
 
     /**
      * Toggles the role-specific detail input to match chk_personnel_role_detail:
-     * - STAFF: shows optional Staff Shift (staffShift), keeping trainerSpecialty null.
-     * - PERSONAL_TRAINER: shows optional Trainer Specialty (trainerSpecialty), keeping staffShift null.
+     * - STAFF: shows optional Staff Shift (staffShift), keeping trainerSpecialty
+     * null.
+     * - PERSONAL_TRAINER: shows optional Trainer Specialty (trainerSpecialty),
+     * keeping staffShift null.
      */
     private void updateRoleDetailField(String position) {
         String normalizedPosition = safeText(position);
@@ -584,7 +588,9 @@ public class PersonnelController {
                             + "), currently hidden by the active search/role filter.", "banner-info");
                 }
             } catch (SQLException | RuntimeException e) {
-                showBanner("Unable to create personnel record: " + e.getMessage(), "banner-error");
+                String message = "Unable to create personnel record: " + e.getMessage();
+                showBanner(message, "banner-error");
+                AlertUtil.showError(resolveWindow(), "Create Personnel Error", message);
             }
             return;
         }
@@ -596,8 +602,9 @@ public class PersonnelController {
                     personnelId, fullName, phone, email, position, status, roleDetail);
             int affectedRows = personnelService.updatePersonnel(updatedDomain);
             if (affectedRows == 0) {
-                showBanner("Unable to update personnel record: record no longer exists in the database.",
-                        "banner-error");
+                String message = "Unable to update personnel record: record no longer exists in the database.";
+                showBanner(message, "banner-error");
+                AlertUtil.showError(resolveWindow(), "Update Personnel Error", message);
                 return;
             }
 
@@ -624,7 +631,9 @@ public class PersonnelController {
                         + "); record is now hidden by the active search/role filter.", "banner-info");
             }
         } catch (SQLException | RuntimeException e) {
-            showBanner("Unable to update personnel record: " + e.getMessage(), "banner-error");
+            String message = "Unable to update personnel record: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Update Personnel Error", message);
         }
     }
 
@@ -652,8 +661,9 @@ public class PersonnelController {
             long personnelId = parsePersonnelId(target.getPersonnelId());
             int deletedRows = personnelService.deletePersonnel(personnelId);
             if (deletedRows == 0) {
-                showBanner("Unable to delete personnel record: record no longer exists in the database.",
-                        "banner-error");
+                String message = "Unable to delete personnel record: record no longer exists in the database.";
+                showBanner(message, "banner-error");
+                AlertUtil.showError(resolveWindow(), "Delete Personnel Error", message);
                 return;
             }
 
@@ -665,7 +675,9 @@ public class PersonnelController {
 
             showBanner("Deleted personnel record " + deletedSummary + ".", "banner-info");
         } catch (SQLException | RuntimeException e) {
-            showBanner("Unable to delete personnel record: " + e.getMessage(), "banner-error");
+            String message = "Unable to delete personnel record: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Delete Personnel Error", message);
         }
     }
 
@@ -757,7 +769,8 @@ public class PersonnelController {
             }
         }
 
-        // Staff Shift (STAFF) and Trainer Specialty (PERSONAL_TRAINER) are both optional (nullable in schema.sql)
+        // Staff Shift (STAFF) and Trainer Specialty (PERSONAL_TRAINER) are both
+        // optional (nullable in schema.sql)
         String roleDetail = safeText(formSpecialtyShiftField.getText());
         if (roleDetail.length() > MAX_ROLE_DETAIL_LENGTH) {
             String fieldName = ROLE_PT.equalsIgnoreCase(safeText(position))

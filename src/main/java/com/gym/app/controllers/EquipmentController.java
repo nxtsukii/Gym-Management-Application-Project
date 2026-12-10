@@ -1,5 +1,6 @@
 package com.gym.app.controllers;
 
+import java.net.URL;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -7,6 +8,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -27,12 +29,17 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Control;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
@@ -43,8 +50,10 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.Modality;
 import javafx.stage.Window;
 
 public class EquipmentController {
@@ -57,6 +66,7 @@ public class EquipmentController {
 
     private static final String ID_ASSIGNED_ON_CREATE = "Assigned when saved";
     private static final String ERROR_STYLE_CLASS = "input-field-error";
+    private static final String APP_STYLESHEET = "/css/app.css";
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     private static final int MAX_NAME_LENGTH = 100;
@@ -186,6 +196,11 @@ public class EquipmentController {
     @FXML
     private Label nextMaintenanceErrorLabel;
 
+    // Inline due-date override button wired to
+    // equipmentService.overrideNextMaintenanceDate(id, date)
+    @FXML
+    private Button overrideNextDateButton;
+
     @FXML
     private Label scheduleWarningBanner;
 
@@ -200,6 +215,10 @@ public class EquipmentController {
 
     @FXML
     private Button saveButton;
+
+    // Quick status action button wired to equipmentService.markUnderMaintenance(id)
+    @FXML
+    private Button markUnderMaintenanceButton;
 
     @FXML
     private Button retireButton;
@@ -222,6 +241,21 @@ public class EquipmentController {
 
     @FXML
     private Label maintCurrentNextDateLabel;
+
+    // Opens a DatePicker dialog wired to
+    // equipmentService.overrideNextMaintenanceDate(id, date)
+    @FXML
+    private Button maintOverrideDueDateButton;
+
+    // Informational banner shown when routine tracking is toggled off while keeping
+    // history visible
+    @FXML
+    private Label maintTrackingDisabledBanner;
+
+    // Wraps maintenance completion inputs so they can be disabled independently
+    // from the history table
+    @FXML
+    private VBox maintCompletionFormContainer;
 
     @FXML
     private DatePicker maintDatePicker;
@@ -261,8 +295,7 @@ public class EquipmentController {
 
     private final EquipmentService equipmentService;
     private final ObservableList<Equipment> masterEquipmentList = FXCollections.observableArrayList();
-    private final ObservableList<EquipmentMaintenanceRecord> maintenanceHistory =
-            FXCollections.observableArrayList();
+    private final ObservableList<EquipmentMaintenanceRecord> maintenanceHistory = FXCollections.observableArrayList();
     private FilteredList<Equipment> filteredEquipmentList;
 
     private FormMode currentMode = FormMode.NONE;
@@ -306,7 +339,9 @@ public class EquipmentController {
             LOGGER.log(Level.SEVERE, "Unable to load equipment inventory from the database.", e);
             masterEquipmentList.clear();
             updateEquipmentCount();
-            showBanner("Unable to load equipment inventory: " + e.getMessage(), "banner-error");
+            String message = "Unable to load equipment inventory: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Database Error", message);
         }
     }
 
@@ -346,10 +381,11 @@ public class EquipmentController {
         nextMaintenanceColumn.setCellValueFactory(cellData -> cellData.getValue().nextMaintenanceDateProperty());
         statusColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(
                 cellData.getValue().getEffectiveStatus(LocalDate.now())));
-        maintenanceHistoryDateColumn.setCellValueFactory(cellData ->
-                new ReadOnlyObjectWrapper<>(cellData.getValue().completedOn()));
-        maintenanceHistoryNotesColumn.setCellValueFactory(cellData ->
-                new ReadOnlyStringWrapper(cellData.getValue().notes()));
+        maintenanceHistoryDateColumn
+                .setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue().completedOn()));
+        maintenanceHistoryDateColumn.setCellFactory(col -> createDateCell());
+        maintenanceHistoryNotesColumn
+                .setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().notes()));
         maintenanceHistoryNotesColumn.setCellFactory(column -> new TableCell<>() {
             private final Label notesLabel = new Label();
 
@@ -371,6 +407,7 @@ public class EquipmentController {
             }
         });
         maintenanceHistoryTable.setItems(maintenanceHistory);
+        maintenanceHistoryTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         maintenanceHistoryTable.setPlaceholder(new Label("No maintenance records yet."));
 
         // Format Last Serviced LocalDate cleanly while preserving chronological sorting
@@ -444,7 +481,7 @@ public class EquipmentController {
         equipmentTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
     }
 
-    private TableCell<Equipment, LocalDate> createDateCell() {
+    private <T> TableCell<T, LocalDate> createDateCell() {
         return new TableCell<>() {
             @Override
             protected void updateItem(LocalDate date, boolean empty) {
@@ -642,8 +679,9 @@ public class EquipmentController {
                     populatingForm = false;
                 }
                 updateMaintenanceSwitchLabel(true);
-                showFormValidation(
-                        "Complete maintenance or retire the equipment before disabling its schedule.");
+                String message = "Complete maintenance or retire the equipment before disabling its schedule.";
+                showFormValidation(message);
+                AlertUtil.showError(resolveWindow(), "Schedule Locked", message);
                 return;
             }
         }
@@ -669,6 +707,7 @@ public class EquipmentController {
             } finally {
                 populatingForm = false;
             }
+            updateOverrideNextDateButtonState(false);
             hideScheduleWarningBanner();
             return;
         }
@@ -679,9 +718,12 @@ public class EquipmentController {
             formStatusComboBox.setValue(STATUS_OPERATING);
             formStatusComboBox.setDisable(true);
             formNextMaintenancePicker.setDisable(true);
+            updateOverrideNextDateButtonState(false);
         } else {
             formStatusComboBox.setDisable(false);
             formNextMaintenancePicker.setDisable(false);
+            updateOverrideNextDateButtonState(
+                    selectedEquipment != null && selectedEquipment.isMaintenanceRequired());
         }
 
         if (safeText(formMaintenanceIntervalField.getText()).isEmpty()) {
@@ -693,6 +735,48 @@ public class EquipmentController {
             }
         }
         recalculateNextMaintenanceFromInterval();
+    }
+
+    private void updateOverrideNextDateButtonState(boolean available) {
+        if (overrideNextDateButton == null) {
+            return;
+        }
+        overrideNextDateButton.setVisible(available);
+        overrideNextDateButton.setManaged(available);
+        overrideNextDateButton.setDisable(!available);
+    }
+
+    private void updateMarkUnderMaintenanceButtonState(Equipment asset) {
+        if (markUnderMaintenanceButton == null) {
+            return;
+        }
+        if (currentMode != FormMode.EDIT || asset == null) {
+            markUnderMaintenanceButton.setVisible(false);
+            markUnderMaintenanceButton.setManaged(false);
+            markUnderMaintenanceButton.setDisable(true);
+            markUnderMaintenanceButton.setTooltip(null);
+            return;
+        }
+
+        markUnderMaintenanceButton.setVisible(true);
+        markUnderMaintenanceButton.setManaged(true);
+
+        LocalDate today = LocalDate.now();
+        boolean isScheduled = asset.isMaintenanceRequired();
+        boolean isOperating = STATUS_OPERATING.equalsIgnoreCase(asset.getEffectiveStatus(today));
+        boolean canMarkUnderMaintenance = !asset.isRetired() && isScheduled && isOperating;
+
+        markUnderMaintenanceButton.setDisable(!canMarkUnderMaintenance);
+        if (!isScheduled) {
+            markUnderMaintenanceButton.setTooltip(new Tooltip(
+                    "Routine maintenance tracking is OFF. Unscheduled broken equipment must be retired."));
+        } else if (!isOperating) {
+            markUnderMaintenanceButton.setTooltip(new Tooltip(
+                    "Asset is already Under Maintenance. Complete maintenance to return it to Operating."));
+        } else {
+            markUnderMaintenanceButton.setTooltip(new Tooltip(
+                    "Set this active scheduled machine to Under Maintenance."));
+        }
     }
 
     private void updateMaintenanceSwitchLabel(boolean enabled) {
@@ -779,6 +863,7 @@ public class EquipmentController {
         formModeBadge.getStyleClass().setAll("badge-active");
         saveButton.setText("Add Asset");
 
+        updateMarkUnderMaintenanceButtonState(null);
         retireButton.setDisable(true);
         retireButton.setVisible(false);
         retireButton.setManaged(false);
@@ -853,6 +938,7 @@ public class EquipmentController {
         assetDetailTabPane.setManaged(false);
         assetDetailTabPane.setVisible(false);
 
+        updateMarkUnderMaintenanceButtonState(null);
         retireButton.setDisable(true);
         retireButton.setVisible(false);
         retireButton.setManaged(false);
@@ -875,16 +961,16 @@ public class EquipmentController {
         emptyFormBox.setVisible(false);
         assetDetailTabPane.setManaged(true);
         assetDetailTabPane.setVisible(true);
-        maintenanceLogTab.setDisable(!asset.isMaintenanceRequired());
-        if (!asset.isMaintenanceRequired()
-                && assetDetailTabPane.getSelectionModel().getSelectedItem() == maintenanceLogTab) {
-            assetDetailTabPane.getSelectionModel().select(assetDetailsTab);
-        }
+        // Keep Maintenance & History tab enabled even if routine tracking is toggled
+        // off
+        // so past service records remain accessible
+        maintenanceLogTab.setDisable(false);
 
         formModeBadge.setText("EDITING");
         formModeBadge.getStyleClass().setAll("role-chip-staff");
         saveButton.setText("Save Changes");
 
+        updateMarkUnderMaintenanceButtonState(asset);
         retireButton.setDisable(false);
         retireButton.setVisible(true);
         retireButton.setManaged(true);
@@ -904,6 +990,7 @@ public class EquipmentController {
             updateMaintenanceSwitchLabel(scheduled);
             maintenanceScheduleContainer.setVisible(scheduled);
             maintenanceScheduleContainer.setManaged(scheduled);
+            updateOverrideNextDateButtonState(scheduled);
 
             if (scheduled) {
                 formMaintenanceIntervalField.setText(asset.getMaintenanceIntervalMonths() == null
@@ -938,6 +1025,7 @@ public class EquipmentController {
 
         LocalDate today = LocalDate.now();
         String effectiveStatus = asset.getEffectiveStatus(today);
+        boolean scheduled = asset.isMaintenanceRequired();
 
         maintAssetIdLabel.setText(Long.toString(asset.getEquipmentId()));
         maintAssetNameLabel.setText(safeText(asset.getName()));
@@ -950,6 +1038,19 @@ public class EquipmentController {
         maintCurrentNextDateLabel.setText(asset.getNextMaintenanceDate() == null
                 ? "-"
                 : DATE_FORMATTER.format(asset.getNextMaintenanceDate()));
+
+        if (maintOverrideDueDateButton != null) {
+            maintOverrideDueDateButton.setVisible(scheduled);
+            maintOverrideDueDateButton.setManaged(scheduled);
+            maintOverrideDueDateButton.setDisable(!scheduled);
+        }
+        if (maintTrackingDisabledBanner != null) {
+            maintTrackingDisabledBanner.setVisible(!scheduled);
+            maintTrackingDisabledBanner.setManaged(!scheduled);
+        }
+        if (maintCompletionFormContainer != null) {
+            maintCompletionFormContainer.setDisable(!scheduled);
+        }
 
         maintDatePicker.setValue(today);
         maintNextDatePicker.setValue(null);
@@ -964,8 +1065,247 @@ public class EquipmentController {
             LOGGER.log(Level.SEVERE,
                     "Unable to load maintenance history for equipment " + equipmentId + ".", e);
             maintenanceHistory.clear();
-            showBanner("Unable to load maintenance history: " + e.getMessage(), "banner-error");
+            String message = "Unable to load maintenance history: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Maintenance History Error", message);
         }
+    }
+
+    @FXML
+    private void handleMarkUnderMaintenance() {
+        if (currentMode != FormMode.EDIT || selectedEquipment == null) {
+            showFormValidation("Select an active scheduled equipment asset from the table first.");
+            return;
+        }
+
+        Equipment target = selectedEquipment;
+        boolean confirmed = AlertUtil.showConfirmation(
+                resolveWindow(),
+                "Mark Under Maintenance",
+                "Mark " + target.getName() + " (#" + target.getEquipmentId() + ") as Under Maintenance?",
+                "This updates the machine's operational status to Under Maintenance until a maintenance completion record is logged.");
+        if (!confirmed) {
+            return;
+        }
+
+        long equipmentId = target.getEquipmentId();
+        try {
+            int updatedRows = equipmentService.markUnderMaintenance(equipmentId);
+            if (updatedRows == 0) {
+                String message = "Unable to mark equipment under maintenance: asset is retired, unscheduled, or no longer exists.";
+                showBanner(message, "banner-error");
+                AlertUtil.showError(resolveWindow(), "Maintenance Status Error", message);
+                return;
+            }
+
+            Equipment refreshedUi = reloadAndSyncAsset(equipmentId, assetDetailsTab);
+            if (refreshedUi != null) {
+                showBanner("Marked equipment asset #" + refreshedUi.getEquipmentId()
+                        + " (" + refreshedUi.getName() + ") as Under Maintenance.",
+                        "banner-success");
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Failed to mark equipment under maintenance.", e);
+            String message = "Unable to mark equipment under maintenance: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Maintenance Status Error", message);
+        }
+    }
+
+    @FXML
+    private void handleOverrideNextMaintenanceDate() {
+        if (currentMode != FormMode.EDIT || selectedEquipment == null) {
+            showFormValidation("Select an active scheduled equipment asset from the table first.");
+            return;
+        }
+        if (!selectedEquipment.isMaintenanceRequired()) {
+            String message = "Save routine maintenance tracking first before overriding the due date.";
+            showFormValidation(message);
+            AlertUtil.showError(resolveWindow(), "Schedule Override Error", message);
+            return;
+        }
+
+        LocalDate chosenDate = formNextMaintenancePicker.getValue();
+        if (!validateDueDateOverride(chosenDate, selectedEquipment)) {
+            return;
+        }
+
+        executeOverrideNextMaintenanceDate(chosenDate, assetDetailsTab);
+    }
+
+    @FXML
+    private void handleOpenOverrideDueDateDialog() {
+        if (currentMode != FormMode.EDIT || selectedEquipment == null) {
+            showMaintenanceValidation("Select an active scheduled equipment asset first.");
+            return;
+        }
+        if (!selectedEquipment.isMaintenanceRequired()) {
+            String message = "Routine maintenance tracking is disabled for this asset.";
+            showMaintenanceValidation(message);
+            AlertUtil.showError(resolveWindow(), "Schedule Override Error", message);
+            return;
+        }
+
+        Equipment target = selectedEquipment;
+        Dialog<LocalDate> dialog = new Dialog<>();
+        dialog.setTitle("Override Next Maintenance Due Date");
+        dialog.setHeaderText("Adjust scheduled due date for "
+                + target.getName() + " (#" + target.getEquipmentId() + ")");
+        dialog.initModality(Modality.APPLICATION_MODAL);
+        Window owner = resolveWindow();
+        if (owner != null) {
+            dialog.initOwner(owner);
+        }
+
+        DialogPane dialogPane = dialog.getDialogPane();
+        URL cssUrl = getClass().getResource(APP_STYLESHEET);
+        if (cssUrl != null) {
+            dialogPane.getStylesheets().add(cssUrl.toExternalForm());
+        }
+        dialogPane.setMinWidth(420.0);
+
+        ButtonType applyButtonType = new ButtonType("Save Due Date", ButtonBar.ButtonData.OK_DONE);
+        dialogPane.getButtonTypes().addAll(applyButtonType, ButtonType.CANCEL);
+
+        DatePicker dialogDatePicker = new DatePicker(
+                target.getNextMaintenanceDate() != null
+                        ? target.getNextMaintenanceDate()
+                        : LocalDate.now().plusMonths(
+                                target.getMaintenanceIntervalMonths() != null
+                                        ? target.getMaintenanceIntervalMonths()
+                                        : 3));
+        dialogDatePicker.setMaxWidth(Double.MAX_VALUE);
+
+        Label metaLabel = new Label("Registered on: " + DATE_FORMATTER.format(target.getRegisteredOn())
+                + (target.getLastMaintenanceDate() != null
+                        ? "  |  Last serviced: " + DATE_FORMATTER.format(target.getLastMaintenanceDate())
+                        : ""));
+        metaLabel.getStyleClass().add("card-subtitle");
+        metaLabel.setWrapText(true);
+
+        Label inlineError = new Label();
+        inlineError.getStyleClass().add("validation-message");
+        inlineError.setWrapText(true);
+        inlineError.setManaged(false);
+        inlineError.setVisible(false);
+
+        Button applyButton = (Button) dialogPane.lookupButton(applyButtonType);
+        applyButton.getStyleClass().add("action-primary-button");
+
+        Runnable validateDialog = () -> {
+            LocalDate candidate = dialogDatePicker.getValue();
+            String error = getDueDateOverrideValidationError(candidate, target);
+            if (error != null) {
+                inlineError.setText(error);
+                inlineError.setManaged(true);
+                inlineError.setVisible(true);
+                applyButton.setDisable(true);
+            } else {
+                inlineError.setText("");
+                inlineError.setManaged(false);
+                inlineError.setVisible(false);
+                applyButton.setDisable(false);
+            }
+        };
+
+        dialogDatePicker.valueProperty().addListener((obs, oldDate, newDate) -> validateDialog.run());
+        validateDialog.run();
+
+        VBox content = new VBox(10.0,
+                new Label("NEXT SCHEDULED DUE DATE *"),
+                dialogDatePicker,
+                metaLabel,
+                inlineError);
+        content.setPadding(new Insets(12.0, 4.0, 4.0, 4.0));
+        dialogPane.setContent(content);
+
+        dialog.setResultConverter(buttonType -> buttonType == applyButtonType ? dialogDatePicker.getValue() : null);
+
+        Optional<LocalDate> result = dialog.showAndWait();
+        result.ifPresent(chosenDate -> executeOverrideNextMaintenanceDate(chosenDate, maintenanceLogTab));
+    }
+
+    private void executeOverrideNextMaintenanceDate(LocalDate newDueDate, Tab tabToSelect) {
+        long equipmentId = selectedEquipment.getEquipmentId();
+        try {
+            int updatedRows = equipmentService.overrideNextMaintenanceDate(equipmentId, newDueDate);
+            if (updatedRows == 0) {
+                String message = "Unable to override next maintenance date: asset is retired, unscheduled, or no longer exists.";
+                showBanner(message, "banner-error");
+                AlertUtil.showError(resolveWindow(), "Schedule Override Error", message);
+                return;
+            }
+
+            Equipment refreshedUi = reloadAndSyncAsset(equipmentId, tabToSelect);
+            if (refreshedUi != null) {
+                showBanner("Updated next maintenance due date for asset #"
+                        + refreshedUi.getEquipmentId() + " (" + refreshedUi.getName() + ") to "
+                        + DATE_FORMATTER.format(refreshedUi.getNextMaintenanceDate()) + ".",
+                        "banner-success");
+            }
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Failed to override next maintenance date.", e);
+            String message = "Unable to override next maintenance date: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Schedule Override Error", message);
+        }
+    }
+
+    private boolean validateDueDateOverride(LocalDate candidateDate, Equipment asset) {
+        String error = getDueDateOverrideValidationError(candidateDate, asset);
+        if (error != null) {
+            markFieldError(formNextMaintenancePicker, nextMaintenanceErrorLabel, error);
+            showFormValidation(error);
+            formNextMaintenancePicker.requestFocus();
+            AlertUtil.showError(resolveWindow(), "Invalid Due Date", error);
+            return false;
+        }
+        return true;
+    }
+
+    private String getDueDateOverrideValidationError(LocalDate candidateDate, Equipment asset) {
+        if (candidateDate == null) {
+            return "Select a valid next maintenance due date.";
+        }
+        if (candidateDate.isBefore(asset.getRegisteredOn())) {
+            return "Next maintenance date cannot precede registration date ("
+                    + DATE_FORMATTER.format(asset.getRegisteredOn()) + ").";
+        }
+        if (asset.getLastMaintenanceDate() != null
+                && candidateDate.isBefore(asset.getLastMaintenanceDate())) {
+            return "Next maintenance date cannot precede the previous maintenance record ("
+                    + DATE_FORMATTER.format(asset.getLastMaintenanceDate()) + ").";
+        }
+        return null;
+    }
+
+    private Equipment reloadAndSyncAsset(long equipmentId, Tab tabToSelect) throws SQLException {
+        com.gym.app.domain.Equipment refreshedDomain = equipmentService.findEquipmentById(equipmentId)
+                .orElseThrow(() -> new IllegalStateException("Equipment asset could not be reloaded."));
+        Equipment refreshedUi = DatabaseModelMapper.toUi(refreshedDomain);
+
+        int index = masterEquipmentList.indexOf(selectedEquipment);
+        if (index >= 0) {
+            masterEquipmentList.set(index, refreshedUi);
+        }
+        equipmentTable.refresh();
+        applyFilters();
+
+        if (filteredEquipmentList.contains(refreshedUi)) {
+            equipmentTable.getSelectionModel().select(refreshedUi);
+            equipmentTable.scrollTo(refreshedUi);
+            enterEditMode(refreshedUi);
+            if (tabToSelect != null) {
+                assetDetailTabPane.getSelectionModel().select(tabToSelect);
+            }
+            return refreshedUi;
+        }
+
+        equipmentTable.getSelectionModel().clearSelection();
+        enterEmptyState();
+        showBanner("Updated asset #" + refreshedUi.getEquipmentId() + " (" + refreshedUi.getName()
+                + "); asset is now hidden by the active search/status filter.", "banner-info");
+        return null;
     }
 
     @FXML
@@ -1056,7 +1396,10 @@ public class EquipmentController {
                         "banner-info");
             }
         } catch (SQLException | RuntimeException e) {
-            showBanner("Unable to log maintenance: " + e.getMessage(), "banner-error");
+            LOGGER.log(Level.SEVERE, "Failed to log maintenance record.", e);
+            String message = "Unable to log maintenance: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Maintenance Logging Error", message);
         }
     }
 
@@ -1180,7 +1523,10 @@ public class EquipmentController {
                             + "), currently hidden by the active search/status filter.", "banner-info");
                 }
             } catch (SQLException | RuntimeException e) {
-                showBanner("Unable to create equipment asset: " + e.getMessage(), "banner-error");
+                LOGGER.log(Level.SEVERE, "Failed to create equipment asset.", e);
+                String message = "Unable to create equipment asset: " + e.getMessage();
+                showBanner(message, "banner-error");
+                AlertUtil.showError(resolveWindow(), "Create Equipment Error", message);
             }
             return;
         }
@@ -1212,7 +1558,9 @@ public class EquipmentController {
             com.gym.app.domain.Equipment domainPayload = DatabaseModelMapper.toDomain(candidateUi);
             int affectedRows = equipmentService.updateEquipment(domainPayload);
             if (affectedRows == 0) {
-                showBanner("Unable to update equipment: asset no longer exists or is retired.", "banner-error");
+                String message = "Unable to update equipment: asset no longer exists or is retired.";
+                showBanner(message, "banner-error");
+                AlertUtil.showError(resolveWindow(), "Update Equipment Error", message);
                 return;
             }
 
@@ -1237,7 +1585,10 @@ public class EquipmentController {
                         + "); asset is now hidden by the active search/status filter.", "banner-info");
             }
         } catch (SQLException | RuntimeException e) {
-            showBanner("Unable to update equipment asset: " + e.getMessage(), "banner-error");
+            LOGGER.log(Level.SEVERE, "Failed to update equipment asset.", e);
+            String message = "Unable to update equipment asset: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Update Equipment Error", message);
         }
     }
 
@@ -1267,8 +1618,9 @@ public class EquipmentController {
         try {
             int affectedRows = equipmentService.retireEquipment(target.getEquipmentId());
             if (affectedRows == 0) {
-                showBanner("Unable to retire equipment: asset no longer exists or is already retired.",
-                        "banner-error");
+                String message = "Unable to retire equipment: asset no longer exists or is already retired.";
+                showBanner(message, "banner-error");
+                AlertUtil.showError(resolveWindow(), "Retire Equipment Error", message);
                 return;
             }
 
@@ -1280,7 +1632,10 @@ public class EquipmentController {
 
             showBanner("Retired equipment asset " + removedSummary + ".", "banner-info");
         } catch (SQLException | RuntimeException e) {
-            showBanner("Unable to retire equipment asset: " + e.getMessage(), "banner-error");
+            LOGGER.log(Level.SEVERE, "Failed to retire equipment asset.", e);
+            String message = "Unable to retire equipment asset: " + e.getMessage();
+            showBanner(message, "banner-error");
+            AlertUtil.showError(resolveWindow(), "Retire Equipment Error", message);
         }
     }
 
