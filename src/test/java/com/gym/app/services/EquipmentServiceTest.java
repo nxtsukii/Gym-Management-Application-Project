@@ -1,6 +1,7 @@
 package com.gym.app.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.gym.app.domain.Equipment;
@@ -18,6 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class EquipmentServiceTest {
     @Test
@@ -62,6 +65,118 @@ class EquipmentServiceTest {
         assertEquals(List.of(), service.findAllActiveEquipment());
     }
 
+    @Test
+    void maintenanceAlertsIncludeDueInFourteenDaysButNotFifteen() throws SQLException {
+        MutableClock clock = new MutableClock(LocalDate.of(2026, 4, 10));
+        MemoryEquipmentRepository repository = new MemoryEquipmentRepository();
+        EquipmentService service = new EquipmentService(repository, clock);
+        Equipment created = service.createEquipment(scheduledDraft());
+
+        clock.setDate(created.nextMaintenanceDate().minusDays(15));
+        assertEquals(List.of(), service.findMaintenanceAlerts());
+
+        clock.setDate(created.nextMaintenanceDate().minusDays(14));
+        assertEquals(List.of(created), service.findMaintenanceAlerts());
+    }
+
+    @Test
+    void rejectsFutureMaintenanceCompletionDate() throws SQLException {
+        LocalDate today = LocalDate.of(2026, 4, 15);
+        MutableClock clock = new MutableClock(LocalDate.of(2026, 4, 10));
+        MemoryEquipmentRepository repository = new MemoryEquipmentRepository();
+        EquipmentService service = new EquipmentService(repository, clock);
+        Equipment created = service.createEquipment(scheduledDraft());
+        clock.setDate(today);
+
+        assertThrows(IllegalArgumentException.class, () -> service.completeMaintenance(
+                created.equipmentId(), today.plusDays(1), "Service completed", null));
+        assertEquals(created, repository.findById(created.equipmentId()).orElseThrow());
+        assertEquals(List.of(), service.findMaintenanceHistory(created.equipmentId()));
+    }
+
+    @Test
+    void rejectsMaintenanceCompletionBeforeRegistration() throws SQLException {
+        MutableClock clock = new MutableClock(LocalDate.of(2026, 4, 10));
+        MemoryEquipmentRepository repository = new MemoryEquipmentRepository();
+        EquipmentService service = new EquipmentService(repository, clock);
+        Equipment created = service.createEquipment(scheduledDraft());
+        clock.setDate(LocalDate.of(2026, 4, 15));
+
+        assertThrows(IllegalArgumentException.class, () -> service.completeMaintenance(
+                created.equipmentId(), created.registeredOn().minusDays(1), "Service completed", null));
+        assertEquals(created, repository.findById(created.equipmentId()).orElseThrow());
+        assertEquals(List.of(), service.findMaintenanceHistory(created.equipmentId()));
+    }
+
+    @Test
+    void rejectsNextMaintenanceDateBeforeRegistrationWithoutWriting() throws SQLException {
+        MutableClock clock = new MutableClock(LocalDate.of(2026, 4, 10));
+        MemoryEquipmentRepository repository = new MemoryEquipmentRepository();
+        EquipmentService service = new EquipmentService(repository, clock);
+        Equipment created = service.createEquipment(scheduledDraft());
+
+        assertThrows(IllegalArgumentException.class, () -> service.overrideNextMaintenanceDate(
+                created.equipmentId(), created.registeredOn().minusDays(1)));
+        assertEquals(0, repository.maintenanceDateOverrideCalls);
+        assertEquals(created, repository.findById(created.equipmentId()).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    void cannotDisableMaintenanceScheduleWhenDueOrOverdue(int daysAfterDue) throws SQLException {
+        MutableClock clock = new MutableClock(LocalDate.of(2026, 4, 10));
+        MemoryEquipmentRepository repository = new MemoryEquipmentRepository();
+        EquipmentService service = new EquipmentService(repository, clock);
+        Equipment created = service.createEquipment(scheduledDraft());
+        clock.setDate(created.nextMaintenanceDate().plusDays(daysAfterDue));
+
+        // The stored record is Operating; the service must derive Under Maintenance from the date.
+        assertEquals(MaintenanceStatus.OPERATING, created.maintenanceStatus());
+        assertEquals(MaintenanceStatus.UNDER_MAINTENANCE,
+                service.findEquipmentById(created.equipmentId()).orElseThrow().maintenanceStatus());
+        Equipment proposed = withoutSchedule(created);
+
+        assertThrows(IllegalStateException.class, () -> service.updateEquipment(proposed));
+        assertEquals(created, repository.findById(created.equipmentId()).orElseThrow());
+    }
+
+    @Test
+    void cannotDisableMaintenanceScheduleWhileUnderMaintenanceBeforeDueDate() throws SQLException {
+        MutableClock clock = new MutableClock(LocalDate.of(2026, 4, 10));
+        MemoryEquipmentRepository repository = new MemoryEquipmentRepository();
+        EquipmentService service = new EquipmentService(repository, clock);
+        Equipment created = service.createEquipment(scheduledDraft());
+        service.markUnderMaintenance(created.equipmentId());
+        Equipment underway = service.findEquipmentById(created.equipmentId()).orElseThrow();
+        assertEquals(MaintenanceStatus.UNDER_MAINTENANCE, underway.maintenanceStatus());
+        Equipment proposed = withoutSchedule(underway);
+
+        assertThrows(IllegalStateException.class, () -> service.updateEquipment(proposed));
+        assertEquals(underway, repository.findById(created.equipmentId()).orElseThrow());
+    }
+
+    @Test
+    void canDisableMaintenanceScheduleBeforeDueDateWhenOperating() throws SQLException {
+        MutableClock clock = new MutableClock(LocalDate.of(2026, 4, 10));
+        MemoryEquipmentRepository repository = new MemoryEquipmentRepository();
+        EquipmentService service = new EquipmentService(repository, clock);
+        Equipment created = service.createEquipment(scheduledDraft());
+        clock.setDate(created.nextMaintenanceDate().minusDays(1));
+        Equipment proposed = withoutSchedule(created);
+
+        assertEquals(1, service.updateEquipment(proposed));
+        Equipment updated = service.findEquipmentById(created.equipmentId()).orElseThrow();
+        assertFalse(updated.maintenanceRequired());
+        assertEquals(proposed, updated);
+    }
+
+    private static Equipment withoutSchedule(Equipment source) {
+        return new Equipment(
+                source.equipmentId(), source.equipmentName(), source.category(), source.location(),
+                source.registeredOn(), source.purchaseDate(), source.generalNotes(),
+                false, null, null, source.lastMaintenanceDate(), MaintenanceStatus.OPERATING, false);
+    }
+
     private static EquipmentDraft scheduledDraft() {
         return new EquipmentDraft(
                 "Treadmill", "Cardio", "Floor A", null, null, true, 3);
@@ -99,6 +214,7 @@ class EquipmentServiceTest {
 
     private static final class MemoryEquipmentRepository implements EquipmentRepository {
         private Equipment equipment;
+        private int maintenanceDateOverrideCalls;
         private final List<EquipmentMaintenanceRecord> history = new ArrayList<>();
 
         @Override
@@ -160,6 +276,7 @@ class EquipmentServiceTest {
 
         @Override
         public int overrideNextMaintenanceDate(long equipmentId, LocalDate nextDate) {
+            maintenanceDateOverrideCalls++;
             equipment = copy(equipment, equipment.maintenanceStatus(), nextDate,
                     equipment.lastMaintenanceDate(), equipment.retired());
             return 1;

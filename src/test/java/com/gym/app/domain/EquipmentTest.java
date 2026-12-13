@@ -31,6 +31,7 @@ class EquipmentTest {
 
         assertEquals(MaintenanceStatus.OPERATING, equipment.statusOn(dueDate.minusDays(1)));
         assertEquals(MaintenanceStatus.UNDER_MAINTENANCE, equipment.statusOn(dueDate));
+        assertFalse(equipment.needsMaintenanceAlertOn(dueDate.minusDays(15), 14));
         assertTrue(equipment.needsMaintenanceAlertOn(dueDate.minusDays(14), 14));
         assertTrue(equipment.needsMaintenanceAlertOn(dueDate.plusDays(2), 14));
     }
