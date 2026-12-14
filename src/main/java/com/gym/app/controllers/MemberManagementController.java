@@ -4,11 +4,11 @@ import java.io.IOException;
 import java.net.URL;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Objects;
 
 import com.gym.app.models.Member;
 import com.gym.app.services.MemberService;
+import com.gym.app.utils.SearchText;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -102,21 +102,26 @@ public class MemberManagementController {
 
     @FXML
     private void handleSearch() {
-        String query = searchField.getText() == null
-                ? ""
-                : searchField.getText().trim().toLowerCase(Locale.ROOT);
-        filteredMembers.setPredicate(member ->
-                query.isEmpty()
-                        || Integer.toString(member.getMemberId()).contains(query)
-                        || contains(member.getFullName(), query)
-                        || contains(member.getPhone(), query)
-                        || contains(member.getEmail(), query));
+        String query = SearchText.normalize(searchField.getText()).trim();
+        filteredMembers.setPredicate(member -> matchesMemberSearch(member, query));
         updateMemberCount();
         if (!query.isEmpty() && filteredMembers.isEmpty()) {
             showBanner("No members matched \"" + searchField.getText().trim() + "\".", "banner-warning");
         } else {
             hideBanner();
         }
+    }
+
+    static boolean matchesMemberSearch(Member member, String rawQuery) {
+        if (member == null) {
+            return false;
+        }
+        String query = SearchText.normalize(rawQuery).trim();
+        return query.isEmpty()
+                || Integer.toString(member.getMemberId()).contains(query)
+                || SearchText.contains(member.getFullName(), query)
+                || SearchText.contains(member.getPhone(), query)
+                || SearchText.contains(member.getEmail(), query);
     }
 
     @FXML
@@ -228,10 +233,6 @@ public class MemberManagementController {
         int shown = filteredMembers == null ? 0 : filteredMembers.size();
         int total = members == null ? 0 : members.size();
         memberCountLabel.setText("Showing " + shown + " of " + total + " members");
-    }
-
-    private boolean contains(String value, String query) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 
     private void showBanner(String message, String styleClass) {

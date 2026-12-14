@@ -6,7 +6,6 @@ import java.net.URL;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -16,6 +15,7 @@ import com.gym.app.models.Membership;
 import com.gym.app.models.PaymentRecord;
 import com.gym.app.services.MembershipService;
 import com.gym.app.services.PaymentService;
+import com.gym.app.utils.SearchText;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -78,6 +78,7 @@ public class MembershipManagementController {
     private MembershipService membershipService;
     private PaymentService paymentService;
     private FilteredList<Membership> filteredMemberships;
+    private Integer focusedMembershipId;
 
     @FXML
     public void initialize() {
@@ -229,30 +230,55 @@ public class MembershipManagementController {
 
     @FXML
     private void handleSearch() {
+        focusedMembershipId = null;
         applyFilters();
     }
 
     @FXML
     private void handleReset() {
+        focusedMembershipId = null;
         searchField.clear();
         statusFilterComboBox.setValue(ALL_STATUSES);
         applyFilters();
+    }
+
+    public void showMembership(long membershipId) {
+        int targetId = Math.toIntExact(membershipId);
+        if (targetId <= 0) {
+            throw new IllegalArgumentException("Membership ID must be positive.");
+        }
+
+        focusedMembershipId = targetId;
+        searchField.setText(Integer.toString(targetId));
+        statusFilterComboBox.setValue(ALL_STATUSES);
+        applyFilters();
+
+        Membership target = memberships.stream()
+                .filter(membership -> membership.getMembershipId() == targetId)
+                .findFirst()
+                .orElse(null);
+        if (target == null) {
+            showBanner("Membership " + targetId + " is no longer available.", "banner-warning");
+            return;
+        }
+        membershipTable.getSelectionModel().select(target);
+        membershipTable.scrollTo(target);
     }
 
     private void applyFilters() {
         if (filteredMemberships == null) {
             return;
         }
-        String query = searchField.getText() == null
-                ? ""
-                : searchField.getText().trim().toLowerCase(Locale.ROOT);
+        String query = SearchText.normalize(searchField.getText());
         String selectedStatus = statusFilterComboBox.getValue();
         filteredMemberships.setPredicate(membership -> {
-            String memberDisplay = getMemberDisplay(membership.getMemberId()).toLowerCase(Locale.ROOT);
-            boolean matchesSearch = query.isEmpty()
-                    || Integer.toString(membership.getMembershipId()).contains(query)
-                    || Integer.toString(membership.getMemberId()).contains(query)
-                    || memberDisplay.contains(query);
+            boolean matchesSearch = matchesFocusedMembership(membership, focusedMembershipId)
+                    && (focusedMembershipId != null
+                            || query.isEmpty()
+                            || Integer.toString(membership.getMembershipId()).contains(query)
+                            || Integer.toString(membership.getMemberId()).contains(query)
+                            || SearchText.contains(
+                                    getMemberDisplay(membership.getMemberId()), query));
             boolean matchesStatus = ALL_STATUSES.equals(selectedStatus)
                     || membership.getDerivedStatus().equalsIgnoreCase(selectedStatus);
             return matchesSearch && matchesStatus;
@@ -263,6 +289,11 @@ public class MembershipManagementController {
         } else {
             hideBanner();
         }
+    }
+
+    static boolean matchesFocusedMembership(Membership membership, Integer targetMembershipId) {
+        return targetMembershipId == null
+                || membership.getMembershipId() == targetMembershipId;
     }
 
     private void openMembershipDialog(Member memberToRenew, boolean renewal) {

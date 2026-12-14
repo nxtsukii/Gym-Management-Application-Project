@@ -15,6 +15,7 @@ import com.gym.app.models.CheckInRecord;
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
 import com.gym.app.services.CheckInService;
+import com.gym.app.utils.SearchText;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -236,7 +237,7 @@ public class CheckInController {
         }
 
         Integer exactMemberId = tryParsePositiveInt(trimmedQuery);
-        String normalizedQuery = trimmedQuery.toLowerCase(Locale.ROOT);
+        String normalizedQuery = SearchText.normalize(trimmedQuery);
 
         List<Member> exactIdMatches = new ArrayList<>();
         List<Member> substringMatches = new ArrayList<>();
@@ -335,7 +336,7 @@ public class CheckInController {
     }
 
     private static boolean containsIgnoreCase(String value, String normalizedQuery) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(normalizedQuery);
+        return SearchText.contains(value, normalizedQuery);
     }
 
     private void displayMemberDetails(Member member) {

@@ -20,4 +20,16 @@ class MembershipFormDialogControllerTest {
         assertTrue(MembershipFormDialogController.matchesMemberSearch(member, "ALEX.SMITH@EXAMPLE.TEST"));
         assertFalse(MembershipFormDialogController.matchesMemberSearch(member, "not-the-email"));
     }
+
+    @Test
+    void memberSearchMatchesVietnameseNamesWithoutDiacritics() {
+        Member member = new Member(
+                18,
+                "Nguyễn Đỗ Trường An",
+                "555-0101",
+                "an@example.test",
+                LocalDateTime.of(2026, 12, 1, 10, 0));
+
+        assertTrue(MembershipFormDialogController.matchesMemberSearch(member, "nguyen do truong an"));
+    }
 }

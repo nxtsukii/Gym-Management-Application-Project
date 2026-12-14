@@ -10,6 +10,7 @@ import java.util.Objects;
 
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
+import com.gym.app.utils.SearchText;
 
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
@@ -153,9 +154,7 @@ public class MembershipFormDialogController {
             return;
         }
 
-        String normalizedQuery = rawQuery == null
-                ? ""
-                : rawQuery.trim().toLowerCase(Locale.ROOT);
+        String normalizedQuery = SearchText.normalize(rawQuery);
 
         filteredMembers.setPredicate(member -> matchesMemberSearch(member, normalizedQuery));
 
@@ -174,20 +173,14 @@ public class MembershipFormDialogController {
         if (member == null) {
             return false;
         }
-        String normalizedQuery = rawQuery == null
-                ? ""
-                : rawQuery.trim().toLowerCase(Locale.ROOT);
+        String normalizedQuery = SearchText.normalize(rawQuery);
         if (normalizedQuery.isEmpty()) {
             return true;
         }
         return Integer.toString(member.getMemberId()).contains(normalizedQuery)
-                || containsIgnoreCase(member.getFullName(), normalizedQuery)
-                || containsIgnoreCase(member.getPhone(), normalizedQuery)
-                || containsIgnoreCase(member.getEmail(), normalizedQuery);
-    }
-
-    private static boolean containsIgnoreCase(String value, String normalizedQuery) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(normalizedQuery);
+                || SearchText.contains(member.getFullName(), normalizedQuery)
+                || SearchText.contains(member.getPhone(), normalizedQuery)
+                || SearchText.contains(member.getEmail(), normalizedQuery);
     }
 
     @FXML

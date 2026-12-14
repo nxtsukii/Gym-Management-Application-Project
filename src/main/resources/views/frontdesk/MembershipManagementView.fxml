@@ -29,14 +29,14 @@
     <Label fx:id="feedbackBanner" text="" managed="false" visible="false"
            maxWidth="Infinity" wrapText="true"/>
 
-    <VBox spacing="12.0" styleClass="card">
+    <VBox spacing="12.0" VBox.vgrow="ALWAYS" styleClass="card">
         <HBox alignment="CENTER_LEFT" spacing="10.0">
             <Label text="Membership Records" styleClass="card-title"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="membershipCountLabel" text="Showing 0 of 0 memberships"
                    styleClass="card-subtitle"/>
         </HBox>
-        <TableView fx:id="membershipTable" prefHeight="285.0" minHeight="220.0">
+        <TableView fx:id="membershipTable" VBox.vgrow="ALWAYS" minHeight="220.0">
             <columns>
                 <TableColumn fx:id="membershipIdColumn" text="Membership ID" minWidth="110.0" prefWidth="120.0"/>
                 <TableColumn fx:id="memberColumn" text="Member" minWidth="170.0" prefWidth="190.0"/>

@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Logger;
 
-import com.gym.app.controllers.MainLayoutController.AppRoute;
 import com.gym.app.models.AlertItemDTO;
 import com.gym.app.models.AlertItemDTO.Category;
 import com.gym.app.models.AlertItemDTO.Severity;
@@ -472,11 +471,30 @@ public class DashboardController {
             return;
         }
 
-        AppRoute destination = switch (alert.category()) {
-            case MEMBERSHIP_EXPIRY -> AppRoute.MEMBERSHIPS;
-        };
+        long membershipId;
+        try {
+            membershipId = Long.parseLong(alert.targetId());
+        } catch (NumberFormatException e) {
+            LOGGER.warning("Membership expiry alert has an invalid target ID: " + alert.targetId());
+            showBanner("Unable to open this membership. Refresh the dashboard and try again.",
+                    "banner-warning");
+            return;
+        }
+        if (membershipId <= 0) {
+            LOGGER.warning("Membership expiry alert has a non-positive target ID: " + alert.targetId());
+            showBanner("Unable to open this membership. Refresh the dashboard and try again.",
+                    "banner-warning");
+            return;
+        }
 
-        mainLayoutController.navigateTo(destination);
+        try {
+            mainLayoutController.navigateToMembership(membershipId);
+        } catch (ArithmeticException e) {
+            LOGGER.warning("Membership expiry alert target ID is outside the supported range: "
+                    + alert.targetId());
+            showBanner("Unable to open this membership. Refresh the dashboard and try again.",
+                    "banner-warning");
+        }
     }
 
     private long countByCategory(Category category) {

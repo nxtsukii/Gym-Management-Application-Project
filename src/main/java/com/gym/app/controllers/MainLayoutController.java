@@ -359,6 +359,17 @@ public class MainLayoutController {
      * @return true if navigation succeeded; false if blocked by session/role guard
      */
     public boolean navigateTo(AppRoute targetRoute) {
+        return navigateTo(targetRoute, null);
+    }
+
+    public boolean navigateToMembership(long membershipId) {
+        if (membershipId <= 0) {
+            throw new IllegalArgumentException("Membership ID must be positive.");
+        }
+        return navigateTo(AppRoute.MEMBERSHIPS, Math.toIntExact(membershipId));
+    }
+
+    private boolean navigateTo(AppRoute targetRoute, Integer membershipIdToShow) {
         Objects.requireNonNull(targetRoute, "Target route must not be null.");
 
         // Session integrity guard
@@ -388,7 +399,9 @@ public class MainLayoutController {
         }
 
         // Skip redundant reload if already viewing the requested route
-        if (targetRoute == currentRoute && !contentArea.getChildren().isEmpty()) {
+        if (targetRoute == currentRoute
+                && membershipIdToShow == null
+                && !contentArea.getChildren().isEmpty()) {
             return true;
         }
 
@@ -397,7 +410,7 @@ public class MainLayoutController {
         headerTitleLabel.setText(targetRoute.getTitle());
         headerSubtitleLabel.setText(targetRoute.getSubtitle());
 
-        loadContentOrPlaceholder(targetRoute);
+        loadContentOrPlaceholder(targetRoute, membershipIdToShow);
         return true;
     }
 
@@ -411,7 +424,7 @@ public class MainLayoutController {
         }
     }
 
-    private void loadContentOrPlaceholder(AppRoute route) {
+    private void loadContentOrPlaceholder(AppRoute route, Integer membershipIdToShow) {
         URL resource = getClass().getResource(route.getFxmlPath());
         if (resource == null) {
             contentArea.getChildren().setAll(createPlaceholderCard(route));
@@ -429,6 +442,9 @@ public class MainLayoutController {
             } else if (controller instanceof MembershipManagementController membershipController) {
                 membershipController.setSharedData(
                         members, memberships, paymentRecords, membershipService, paymentService);
+                if (membershipIdToShow != null) {
+                    membershipController.showMembership(membershipIdToShow);
+                }
             } else if (controller instanceof CheckInController checkInController) {
                 checkInController.setSharedData(
                         members, memberships, checkInRecords, checkInService);
