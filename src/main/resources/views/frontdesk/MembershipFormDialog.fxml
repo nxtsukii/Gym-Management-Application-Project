@@ -1,99 +1,104 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.gym.app.controllers.MembershipFormDialogController"
-      prefWidth="600.0"
-      prefHeight="700.0"
-      spacing="12.0"
-      style="-fx-background-color: #ffffff; -fx-font-family: 'Segoe UI', 'Arial', sans-serif;">
-    <padding>
-        <Insets top="22.0" right="26.0" bottom="20.0" left="26.0"/>
-    </padding>
+      spacing="14.0"
+      styleClass="workspace-root"
+      style="-fx-padding: 20px;">
 
-    <VBox spacing="3.0">
-        <Label fx:id="dialogTitleLabel" text="Create Membership" styleClass="page-title"/>
+    <VBox spacing="4.0">
+        <Label fx:id="dialogTitleLabel"
+               text="Create Membership"
+               styleClass="page-title"/>
         <Label fx:id="dialogSubtitleLabel"
-               text="Create a membership for a member."
+               text="Enter membership dates and fee, verify external payment, and save."
                wrapText="true"
                styleClass="page-subtitle"/>
     </VBox>
 
+    <Separator/>
+
     <ScrollPane fitToWidth="true"
-                hbarPolicy="NEVER"
-                vbarPolicy="AS_NEEDED"
-                prefViewportHeight="460.0"
-                style="-fx-background-color: transparent; -fx-background: transparent;"
-                VBox.vgrow="ALWAYS">
-        <content>
-            <VBox spacing="14.0">
-                <VBox spacing="9.0">
-                    <VBox spacing="3.0">
-                        <Label text="Membership ID" styleClass="field-label"/>
-                        <TextField fx:id="membershipIdField"
-                                   editable="false"
-                                   focusTraversable="false"
-                                   styleClass="input-field"
-                                   style="-fx-background-color: #f8fafc; -fx-text-fill: #667085;"/>
-                    </VBox>
-                    <VBox spacing="3.0">
-                        <Label text="Member *" styleClass="field-label"/>
-                        <ComboBox fx:id="memberComboBox" maxWidth="Infinity" styleClass="form-combo"/>
-                    </VBox>
-                    <HBox spacing="12.0">
-                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
-                            <Label text="Start Date *" styleClass="field-label"/>
-                            <DatePicker fx:id="startDatePicker"
-                                        maxWidth="Infinity"
-                                        styleClass="form-date-picker"/>
-                        </VBox>
-                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
-                            <Label text="End Date *" styleClass="field-label"/>
-                            <DatePicker fx:id="endDatePicker"
-                                        maxWidth="Infinity"
-                                        styleClass="form-date-picker"/>
-                        </VBox>
-                    </HBox>
-                    <VBox spacing="3.0">
-                        <Label text="Fee (VND) *" styleClass="field-label"/>
-                        <TextField fx:id="feeField"
-                                   promptText="e.g. 300000"
-                                   styleClass="input-field"/>
-                    </VBox>
-                    <CheckBox fx:id="enabledCheckBox" text="Enable Membership"/>
-                </VBox>
+                VBox.vgrow="ALWAYS"
+                style="-fx-background-color: transparent; -fx-background: transparent;">
+        <VBox spacing="12.0" styleClass="card">
+            <VBox spacing="4.0">
+                <Label text="MEMBERSHIP ID" styleClass="detail-label"/>
+                <TextField fx:id="membershipIdField"
+                           editable="false"
+                           disable="true"
+                           styleClass="input-field"/>
             </VBox>
-        </content>
+
+            <VBox spacing="6.0">
+                <Label text="MEMBER *" styleClass="detail-label"/>
+                <TextField fx:id="memberSearchField"
+                           promptText="Search by Member ID, name, phone, or email..."
+                           styleClass="search-field"/>
+                <ComboBox fx:id="memberComboBox"
+                          maxWidth="Infinity"
+                          promptText="Select a member"
+                          styleClass="form-combo"/>
+            </VBox>
+
+            <HBox spacing="12.0">
+                <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                    <Label text="START DATE *" styleClass="detail-label"/>
+                    <DatePicker fx:id="startDatePicker"
+                                maxWidth="Infinity"
+                                styleClass="form-date-picker"/>
+                </VBox>
+
+                <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                    <Label text="END DATE *" styleClass="detail-label"/>
+                    <DatePicker fx:id="endDatePicker"
+                                maxWidth="Infinity"
+                                styleClass="form-date-picker"/>
+                </VBox>
+            </HBox>
+
+            <VBox spacing="4.0">
+                <Label text="MEMBERSHIP FEE (VND) *" styleClass="detail-label"/>
+                <TextField fx:id="feeField"
+                           promptText="e.g. 500000"
+                           styleClass="input-field"/>
+            </VBox>
+
+            <Label fx:id="paymentSummaryLabel"
+                   text="Amount to collect externally: 500,000 VND"
+                   wrapText="true"
+                   styleClass="banner-info"/>
+
+            <Label fx:id="validationLabel"
+                   text=""
+                   managed="false"
+                   visible="false"
+                   wrapText="true"
+                   styleClass="validation-message"/>
+        </VBox>
     </ScrollPane>
 
-    <Label fx:id="validationLabel"
-           text=""
-           managed="false"
-           visible="false"
-           maxWidth="Infinity"
-           wrapText="true"
-           styleClass="validation-message"/>
-
     <HBox alignment="CENTER_RIGHT" spacing="10.0">
+        <Region HBox.hgrow="ALWAYS"/>
         <Button text="Cancel"
-                minWidth="100.0"
                 onAction="#handleCancel"
                 styleClass="secondary-button"/>
         <Button fx:id="saveButton"
-                text="Create Membership"
-                minWidth="170.0"
+                text="Payment received — Create Membership"
                 onAction="#handleSave"
                 styleClass="action-primary-button"/>
     </HBox>
+
 </VBox>

@@ -3,73 +3,71 @@ package com.gym.app.models;
 import java.time.LocalDate;
 import java.util.Objects;
 
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.LongProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 
 public class Equipment {
 
-    private final StringProperty equipmentId = new SimpleStringProperty();
+    private final LongProperty equipmentId = new SimpleLongProperty();
     private final StringProperty name = new SimpleStringProperty();
     private final StringProperty category = new SimpleStringProperty();
-    private final StringProperty brandModel = new SimpleStringProperty();
-    private final StringProperty serialNumber = new SimpleStringProperty();
     private final StringProperty locationZone = new SimpleStringProperty();
+    private final ObjectProperty<LocalDate> registeredOn = new SimpleObjectProperty<>();
     private final ObjectProperty<LocalDate> purchaseDate = new SimpleObjectProperty<>();
     private final ObjectProperty<LocalDate> lastMaintenanceDate = new SimpleObjectProperty<>();
     private final ObjectProperty<LocalDate> nextMaintenanceDate = new SimpleObjectProperty<>();
+    private final BooleanProperty maintenanceRequired = new SimpleBooleanProperty();
+    private final ObjectProperty<Integer> maintenanceIntervalMonths = new SimpleObjectProperty<>();
     private final StringProperty status = new SimpleStringProperty();
     private final StringProperty notes = new SimpleStringProperty();
+    private final BooleanProperty retired = new SimpleBooleanProperty();
 
-    // Preserve 10-argument constructor for backward compatibility
-    public Equipment(String equipmentId,
+    public Equipment(long equipmentId,
             String name,
             String category,
-            String brandModel,
-            String serialNumber,
             String locationZone,
+            LocalDate registeredOn,
             LocalDate purchaseDate,
-            LocalDate lastMaintenanceDate,
-            String status,
-            String notes) {
-        this(equipmentId, name, category, brandModel, serialNumber, locationZone,
-                purchaseDate, lastMaintenanceDate, null, status, notes);
-    }
-
-    public Equipment(String equipmentId,
-            String name,
-            String category,
-            String brandModel,
-            String serialNumber,
-            String locationZone,
-            LocalDate purchaseDate,
-            LocalDate lastMaintenanceDate,
+            String notes,
+            boolean maintenanceRequired,
+            Integer maintenanceIntervalMonths,
             LocalDate nextMaintenanceDate,
+            LocalDate lastMaintenanceDate,
             String status,
-            String notes) {
+            boolean retired) {
         setEquipmentId(equipmentId);
         setName(name);
         setCategory(category);
-        setBrandModel(brandModel);
-        setSerialNumber(serialNumber);
         setLocationZone(locationZone);
+        setRegisteredOn(registeredOn);
         setPurchaseDate(purchaseDate);
-        setLastMaintenanceDate(lastMaintenanceDate);
-        setNextMaintenanceDate(nextMaintenanceDate);
-        setStatus(status);
         setNotes(notes);
+        setMaintenanceRequired(maintenanceRequired);
+        setMaintenanceIntervalMonths(maintenanceIntervalMonths);
+        setNextMaintenanceDate(nextMaintenanceDate);
+        setLastMaintenanceDate(lastMaintenanceDate);
+        setStatus(status);
+        setRetired(retired);
     }
 
-    public String getEquipmentId() {
+    public long getEquipmentId() {
         return equipmentId.get();
     }
 
-    public void setEquipmentId(String equipmentId) {
-        this.equipmentId.set(requireText(equipmentId, "Equipment ID"));
+    public void setEquipmentId(long equipmentId) {
+        if (equipmentId <= 0) {
+            throw new IllegalArgumentException("Equipment ID must be positive.");
+        }
+        this.equipmentId.set(equipmentId);
     }
 
-    public StringProperty equipmentIdProperty() {
+    public LongProperty equipmentIdProperty() {
         return equipmentId;
     }
 
@@ -97,30 +95,6 @@ public class Equipment {
         return category;
     }
 
-    public String getBrandModel() {
-        return brandModel.get();
-    }
-
-    public void setBrandModel(String brandModel) {
-        this.brandModel.set(requireText(brandModel, "Brand / Model"));
-    }
-
-    public StringProperty brandModelProperty() {
-        return brandModel;
-    }
-
-    public String getSerialNumber() {
-        return serialNumber.get();
-    }
-
-    public void setSerialNumber(String serialNumber) {
-        this.serialNumber.set(serialNumber == null ? "" : serialNumber.trim());
-    }
-
-    public StringProperty serialNumberProperty() {
-        return serialNumber;
-    }
-
     public String getLocationZone() {
         return locationZone.get();
     }
@@ -133,12 +107,24 @@ public class Equipment {
         return locationZone;
     }
 
+    public LocalDate getRegisteredOn() {
+        return registeredOn.get();
+    }
+
+    public void setRegisteredOn(LocalDate registeredOn) {
+        this.registeredOn.set(Objects.requireNonNull(registeredOn, "Registration date must not be null."));
+    }
+
+    public ObjectProperty<LocalDate> registeredOnProperty() {
+        return registeredOn;
+    }
+
     public LocalDate getPurchaseDate() {
         return purchaseDate.get();
     }
 
     public void setPurchaseDate(LocalDate purchaseDate) {
-        this.purchaseDate.set(Objects.requireNonNull(purchaseDate, "Purchase date must not be null."));
+        this.purchaseDate.set(purchaseDate);
     }
 
     public ObjectProperty<LocalDate> purchaseDateProperty() {
@@ -150,9 +136,9 @@ public class Equipment {
     }
 
     public void setLastMaintenanceDate(LocalDate lastMaintenanceDate) {
-        if (lastMaintenanceDate != null && getPurchaseDate() != null
-                && lastMaintenanceDate.isBefore(getPurchaseDate())) {
-            throw new IllegalArgumentException("Last maintenance date cannot be earlier than purchase date.");
+        if (lastMaintenanceDate != null && getRegisteredOn() != null
+                && lastMaintenanceDate.isBefore(getRegisteredOn())) {
+            throw new IllegalArgumentException("Last maintenance date cannot precede registration date.");
         }
         this.lastMaintenanceDate.set(lastMaintenanceDate);
     }
@@ -167,8 +153,8 @@ public class Equipment {
 
     public void setNextMaintenanceDate(LocalDate nextMaintenanceDate) {
         if (nextMaintenanceDate != null) {
-            if (getPurchaseDate() != null && nextMaintenanceDate.isBefore(getPurchaseDate())) {
-                throw new IllegalArgumentException("Next maintenance date cannot be earlier than purchase date.");
+            if (getRegisteredOn() != null && nextMaintenanceDate.isBefore(getRegisteredOn())) {
+                throw new IllegalArgumentException("Next maintenance date cannot precede registration date.");
             }
             if (getLastMaintenanceDate() != null && nextMaintenanceDate.isBefore(getLastMaintenanceDate())) {
                 throw new IllegalArgumentException(
@@ -181,7 +167,35 @@ public class Equipment {
     public ObjectProperty<LocalDate> nextMaintenanceDateProperty() {
         return nextMaintenanceDate;
     }
-    
+
+    public boolean isMaintenanceRequired() {
+        return maintenanceRequired.get();
+    }
+
+    public void setMaintenanceRequired(boolean maintenanceRequired) {
+        this.maintenanceRequired.set(maintenanceRequired);
+    }
+
+    public BooleanProperty maintenanceRequiredProperty() {
+        return maintenanceRequired;
+    }
+
+    public Integer getMaintenanceIntervalMonths() {
+        return maintenanceIntervalMonths.get();
+    }
+
+    public void setMaintenanceIntervalMonths(Integer maintenanceIntervalMonths) {
+        if (maintenanceIntervalMonths != null
+                && (maintenanceIntervalMonths <= 0 || maintenanceIntervalMonths > 65_535)) {
+            throw new IllegalArgumentException("Maintenance interval must be between 1 and 65535 months.");
+        }
+        this.maintenanceIntervalMonths.set(maintenanceIntervalMonths);
+    }
+
+    public ObjectProperty<Integer> maintenanceIntervalMonthsProperty() {
+        return maintenanceIntervalMonths;
+    }
+
     public String getStatus() {
         return status.get();
     }
@@ -204,6 +218,37 @@ public class Equipment {
 
     public StringProperty notesProperty() {
         return notes;
+    }
+
+    public boolean isRetired() {
+        return retired.get();
+    }
+
+    public void setRetired(boolean retired) {
+        this.retired.set(retired);
+    }
+
+    public BooleanProperty retiredProperty() {
+        return retired;
+    }
+
+    public String getEffectiveStatus(LocalDate date) {
+        Objects.requireNonNull(date, "Status date must not be null.");
+        if (isMaintenanceRequired()
+                && getNextMaintenanceDate() != null
+                && !getNextMaintenanceDate().isAfter(date)) {
+            return "Under Maintenance";
+        }
+        return getStatus();
+    }
+
+    public boolean isDueSoon(LocalDate date, int warningDays) {
+        Objects.requireNonNull(date, "Alert date must not be null.");
+        if (!isMaintenanceRequired() || isRetired() || getNextMaintenanceDate() == null || warningDays < 0) {
+            return false;
+        }
+        LocalDate due = getNextMaintenanceDate();
+        return due.isAfter(date) && !due.isAfter(date.plusDays(warningDays));
     }
 
     private static String requireText(String value, String fieldName) {

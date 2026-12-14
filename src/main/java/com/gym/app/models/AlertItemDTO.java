@@ -17,9 +17,7 @@ public record AlertItemDTO(
         Severity severity) {
 
     public enum Category {
-        MEMBERSHIP_EXPIRY("Membership Expiry"),
-        OUTSTANDING_FEE("Outstanding Fee"),
-        EQUIPMENT_MAINTENANCE("Equipment Maintenance");
+        MEMBERSHIP_EXPIRY("Membership Expiry");
 
         private final String displayName;
 

@@ -3,15 +3,19 @@ package com.gym.app.controllers;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URL;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
+import com.gym.app.models.PaymentRecord;
+import com.gym.app.services.MembershipService;
+import com.gym.app.services.PaymentService;
+import com.gym.app.utils.SearchText;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -43,23 +47,38 @@ public class MembershipManagementController {
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String ALL_STATUSES = "All";
 
-    @FXML private TextField searchField;
-    @FXML private ComboBox<String> statusFilterComboBox;
-    @FXML private Label feedbackBanner;
-    @FXML private Label membershipCountLabel;
-    @FXML private TableView<Membership> membershipTable;
-    @FXML private TableColumn<Membership, Integer> membershipIdColumn;
-    @FXML private TableColumn<Membership, String> memberColumn;
-    @FXML private TableColumn<Membership, LocalDate> startDateColumn;
-    @FXML private TableColumn<Membership, LocalDate> endDateColumn;
-    @FXML private TableColumn<Membership, BigDecimal> feeColumn;
-    @FXML private TableColumn<Membership, Boolean> enabledColumn;
+    @FXML
+    private TextField searchField;
+    @FXML
+    private ComboBox<String> statusFilterComboBox;
+    @FXML
+    private Label feedbackBanner;
+    @FXML
+    private Label membershipCountLabel;
+    @FXML
+    private TableView<Membership> membershipTable;
+    @FXML
+    private TableColumn<Membership, Integer> membershipIdColumn;
+    @FXML
+    private TableColumn<Membership, String> memberColumn;
+    @FXML
+    private TableColumn<Membership, LocalDate> startDateColumn;
+    @FXML
+    private TableColumn<Membership, LocalDate> endDateColumn;
+    @FXML
+    private TableColumn<Membership, BigDecimal> feeColumn;
+    @FXML
+    private TableColumn<Membership, Boolean> enabledColumn;
     @FXML private TableColumn<Membership, String> statusColumn;
     @FXML private TableColumn<Membership, Void> actionsColumn;
 
     private ObservableList<Member> members;
     private ObservableList<Membership> memberships;
+    private ObservableList<PaymentRecord> paymentRecords;
+    private MembershipService membershipService;
+    private PaymentService paymentService;
     private FilteredList<Membership> filteredMemberships;
+    private Integer focusedMembershipId;
 
     @FXML
     public void initialize() {
@@ -70,9 +89,17 @@ public class MembershipManagementController {
     }
 
     public void setSharedData(ObservableList<Member> sharedMembers,
-                              ObservableList<Membership> sharedMemberships) {
+                              ObservableList<Membership> sharedMemberships,
+                              ObservableList<PaymentRecord> sharedPaymentRecords,
+                              MembershipService sharedMembershipService,
+                              PaymentService sharedPaymentService) {
         members = Objects.requireNonNull(sharedMembers, "Shared members must not be null.");
         memberships = Objects.requireNonNull(sharedMemberships, "Shared memberships must not be null.");
+        paymentRecords = Objects.requireNonNull(sharedPaymentRecords, "Shared payment records must not be null.");
+        membershipService = Objects.requireNonNull(
+                sharedMembershipService, "Membership service must not be null.");
+        paymentService = Objects.requireNonNull(
+                sharedPaymentService, "Payment service must not be null.");
         bindTableData();
     }
 
@@ -147,12 +174,20 @@ public class MembershipManagementController {
                 toggleButton.setOnAction(event -> {
                     Membership membership = getTableRow().getItem();
                     if (membership != null) {
-                        membership.setEnabled(!membership.isEnabled());
-                        membershipTable.refresh();
-                        showBanner("Membership " + membership.getMembershipId()
-                                + (membership.isEnabled() ? " was enabled." : " was disabled."),
-                                "banner-success");
-                        applyFilters();
+                        boolean enabled = !membership.isEnabled();
+                        try {
+                            membershipService.setMembershipEnabled(
+                                    membership.getMembershipId(), enabled);
+                            membership.setEnabled(enabled);
+                            membershipTable.refresh();
+                            showBanner("Membership " + membership.getMembershipId()
+                                    + (enabled ? " was enabled." : " was disabled."),
+                                    "banner-success");
+                            applyFilters();
+                        } catch (SQLException | RuntimeException e) {
+                            showBanner("Unable to update membership: " + e.getMessage(),
+                                    "banner-error");
+                        }
                     }
                 });
             }
@@ -195,30 +230,55 @@ public class MembershipManagementController {
 
     @FXML
     private void handleSearch() {
+        focusedMembershipId = null;
         applyFilters();
     }
 
     @FXML
     private void handleReset() {
+        focusedMembershipId = null;
         searchField.clear();
         statusFilterComboBox.setValue(ALL_STATUSES);
         applyFilters();
+    }
+
+    public void showMembership(long membershipId) {
+        int targetId = Math.toIntExact(membershipId);
+        if (targetId <= 0) {
+            throw new IllegalArgumentException("Membership ID must be positive.");
+        }
+
+        focusedMembershipId = targetId;
+        searchField.setText(Integer.toString(targetId));
+        statusFilterComboBox.setValue(ALL_STATUSES);
+        applyFilters();
+
+        Membership target = memberships.stream()
+                .filter(membership -> membership.getMembershipId() == targetId)
+                .findFirst()
+                .orElse(null);
+        if (target == null) {
+            showBanner("Membership " + targetId + " is no longer available.", "banner-warning");
+            return;
+        }
+        membershipTable.getSelectionModel().select(target);
+        membershipTable.scrollTo(target);
     }
 
     private void applyFilters() {
         if (filteredMemberships == null) {
             return;
         }
-        String query = searchField.getText() == null
-                ? ""
-                : searchField.getText().trim().toLowerCase(Locale.ROOT);
+        String query = SearchText.normalize(searchField.getText());
         String selectedStatus = statusFilterComboBox.getValue();
         filteredMemberships.setPredicate(membership -> {
-            String memberDisplay = getMemberDisplay(membership.getMemberId()).toLowerCase(Locale.ROOT);
-            boolean matchesSearch = query.isEmpty()
-                    || Integer.toString(membership.getMembershipId()).contains(query)
-                    || Integer.toString(membership.getMemberId()).contains(query)
-                    || memberDisplay.contains(query);
+            boolean matchesSearch = matchesFocusedMembership(membership, focusedMembershipId)
+                    && (focusedMembershipId != null
+                            || query.isEmpty()
+                            || Integer.toString(membership.getMembershipId()).contains(query)
+                            || Integer.toString(membership.getMemberId()).contains(query)
+                            || SearchText.contains(
+                                    getMemberDisplay(membership.getMemberId()), query));
             boolean matchesStatus = ALL_STATUSES.equals(selectedStatus)
                     || membership.getDerivedStatus().equalsIgnoreCase(selectedStatus);
             return matchesSearch && matchesStatus;
@@ -229,6 +289,11 @@ public class MembershipManagementController {
         } else {
             hideBanner();
         }
+    }
+
+    static boolean matchesFocusedMembership(Membership membership, Integer targetMembershipId) {
+        return targetMembershipId == null
+                || membership.getMembershipId() == targetMembershipId;
     }
 
     private void openMembershipDialog(Member memberToRenew, boolean renewal) {
@@ -242,11 +307,10 @@ public class MembershipManagementController {
             FXMLLoader loader = new FXMLLoader(resource);
             Parent root = loader.load();
             MembershipFormDialogController controller = loader.getController();
-            int nextId = generateNextMembershipId();
             if (renewal) {
-                controller.setupForRenew(memberToRenew, members, memberships, nextId);
+                controller.setupForRenew(memberToRenew, members, memberships);
             } else {
-                controller.setupForCreate(members, memberships, nextId);
+                controller.setupForCreate(members, memberships);
             }
 
             Stage dialogStage = new Stage();
@@ -261,17 +325,66 @@ public class MembershipManagementController {
             dialogStage.showAndWait();
 
             if (controller.isSaved()) {
-                memberships.add(controller.getResultMembership());
+                Membership draftMembership = Objects.requireNonNull(
+                        controller.getResultMembership(),
+                        "Saved membership result must not be null.");
+                com.gym.app.domain.Membership created = membershipService.createMembershipWithPayment(
+                        draftMembership.getMemberId(),
+                        draftMembership.getStartDate(),
+                        draftMembership.getEndDate(),
+                        draftMembership.getFee());
+                Membership createdMembership = DatabaseModelMapper.toUi(created);
+                PaymentRecord createdPayment = DatabaseModelMapper.toUi(
+                        paymentService.findByMembershipId(created.membershipId())
+                                .orElseThrow(() -> new IllegalStateException(
+                                        "The membership was saved but its payment record was not found.")));
+                memberships.add(createdMembership);
+                paymentRecords.add(createdPayment);
                 membershipTable.refresh();
                 applyFilters();
                 showBanner(renewal
-                                ? "Membership renewed successfully."
-                                : "Membership created successfully.",
+                                ? "Membership renewed and payment recorded successfully."
+                                : "Membership created and payment recorded successfully.",
                         "banner-success");
+                openReceiptDialog(createdMembership, createdPayment);
             }
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Failed to open membership form.", e);
             showBanner("Unable to open the membership form.", "banner-error");
+        } catch (SQLException | RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Failed to create membership and payment.", e);
+            showBanner("Unable to create membership and payment: " + e.getMessage(),
+                    "banner-error");
+        }
+    }
+
+    private void openReceiptDialog(Membership membership, PaymentRecord payment) {
+        URL dialogResource = getClass().getResource("/views/frontdesk/PaymentDetailsDialog.fxml");
+        URL stylesheet = getClass().getResource("/css/app.css");
+        if (dialogResource == null || stylesheet == null) {
+            return;
+        }
+        Member member = getMember(membership.getMemberId());
+        String memberName = member != null
+                ? member.getFullName()
+                : "Member " + membership.getMemberId();
+        try {
+            FXMLLoader loader = new FXMLLoader(dialogResource);
+            Parent root = loader.load();
+            PaymentDetailsDialogController dialogController = loader.getController();
+            dialogController.setPayment(payment, memberName);
+
+            Stage dialogStage = new Stage();
+            dialogStage.initModality(Modality.APPLICATION_MODAL);
+            dialogStage.initOwner(membershipTable.getScene().getWindow());
+            dialogStage.setTitle("Payment Receipt");
+            dialogStage.setResizable(false);
+            Scene scene = new Scene(root);
+            scene.getStylesheets().add(stylesheet.toExternalForm());
+            dialogStage.setScene(scene);
+            dialogStage.showAndWait();
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to open PaymentDetailsDialog.fxml.", e);
         }
     }
 
@@ -289,7 +402,6 @@ public class MembershipManagementController {
                 .getVisualBounds();
         double width = Math.min(600.0, screenBounds.getWidth() - 32.0);
         double height = Math.min(720.0, screenBounds.getHeight() - 32.0);
-
         dialogStage.setMinWidth(Math.min(520.0, width));
         dialogStage.setMinHeight(Math.min(600.0, height));
         dialogStage.setWidth(width);
@@ -305,14 +417,6 @@ public class MembershipManagementController {
                     screenBounds.getMinY(),
                     Math.min(y, screenBounds.getMaxY() - dialogStage.getHeight())));
         });
-    }
-
-    private int generateNextMembershipId() {
-        int maxId = 1000;
-        for (Membership membership : memberships) {
-            maxId = Math.max(maxId, membership.getMembershipId());
-        }
-        return maxId + 1;
     }
 
     private Member getMember(int memberId) {

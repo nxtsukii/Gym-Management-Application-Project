@@ -1,18 +1,21 @@
 package com.gym.app.controllers;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
+import java.util.Locale;
 import java.util.Objects;
 
 import com.gym.app.models.Member;
 import com.gym.app.models.Membership;
+import com.gym.app.utils.SearchText;
 
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -24,20 +27,35 @@ import javafx.util.StringConverter;
 
 public class MembershipFormDialogController {
 
-    private static final DateTimeFormatter DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final NumberFormat VND_FORMATTER = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
+    private static final String MEMBER_SEARCH_PROMPT = "Search by Member ID, name, phone, or email...";
 
-    @FXML private Label dialogTitleLabel;
-    @FXML private Label dialogSubtitleLabel;
-    @FXML private TextField membershipIdField;
-    @FXML private ComboBox<Member> memberComboBox;
-    @FXML private DatePicker startDatePicker;
-    @FXML private DatePicker endDatePicker;
-    @FXML private TextField feeField;
-    @FXML private CheckBox enabledCheckBox;
-    @FXML private Label validationLabel;
-    @FXML private Button saveButton;
+    @FXML
+    private Label dialogTitleLabel;
+    @FXML
+    private Label dialogSubtitleLabel;
+    @FXML
+    private TextField membershipIdField;
+    @FXML
+    private TextField memberSearchField;
+    @FXML
+    private ComboBox<Member> memberComboBox;
+    @FXML
+    private DatePicker startDatePicker;
+    @FXML
+    private DatePicker endDatePicker;
+    @FXML
+    private TextField feeField;
+    @FXML
+    private Label paymentSummaryLabel;
+    @FXML
+    private Label validationLabel;
+    @FXML
+    private Button saveButton;
 
+    private FilteredList<Member> filteredMembers;
     private ObservableList<Membership> memberships;
     private Membership resultMembership;
     private boolean saved;
@@ -49,28 +67,38 @@ public class MembershipFormDialogController {
         endDatePicker.setConverter(dateConverter);
         feeField.setTextFormatter(new TextFormatter<>(
                 change -> isValidFeeInput(change.getControlNewText()) ? change : null));
+        feeField.textProperty().addListener((obs, oldVal, newVal) -> updatePaymentSummary(newVal));
+
+        // Filter memberComboBox instantaneously as the user types in memberSearchField
+        if (memberSearchField != null) {
+            memberSearchField.setPromptText(MEMBER_SEARCH_PROMPT);
+            memberSearchField.textProperty().addListener(
+                    (obs, oldQuery, newQuery) -> applyMemberFilter(newQuery));
+        }
     }
 
     public void setupForCreate(ObservableList<Member> members,
-                               ObservableList<Membership> sharedMemberships,
-                               int nextMembershipId) {
-        setup(members, sharedMemberships, nextMembershipId);
+            ObservableList<Membership> sharedMemberships) {
+        setup(members, sharedMemberships);
         dialogTitleLabel.setText("Create Membership");
-        dialogSubtitleLabel.setText("Create a membership for a member.");
-        saveButton.setText("Create Membership");
+        dialogSubtitleLabel.setText("Enter membership dates and fee, verify external payment, and save.");
+        saveButton.setText("Payment received — Create Membership");
+        setMemberSearchEnabled(true);
         memberComboBox.setDisable(false);
         startDatePicker.setValue(LocalDate.now());
         endDatePicker.setValue(LocalDate.now().plusMonths(1));
     }
 
     public void setupForRenew(Member member,
-                              ObservableList<Member> members,
-                              ObservableList<Membership> sharedMemberships,
-                              int nextMembershipId) {
-        setup(members, sharedMemberships, nextMembershipId);
+            ObservableList<Member> members,
+            ObservableList<Membership> sharedMemberships) {
+        setup(members, sharedMemberships);
         dialogTitleLabel.setText("Renew Membership");
-        dialogSubtitleLabel.setText("Create a new membership record for the selected member.");
-        saveButton.setText("Renew Membership");
+        dialogSubtitleLabel.setText("Verify external renewal payment and create the new membership period.");
+        saveButton.setText("Payment received — Renew Membership");
+        // Keep the member search field hidden and disabled when renewing a locked
+        // member
+        setMemberSearchEnabled(false);
         memberComboBox.setValue(member);
         memberComboBox.setDisable(true);
 
@@ -86,19 +114,73 @@ public class MembershipFormDialogController {
     }
 
     private void setup(ObservableList<Member> members,
-                       ObservableList<Membership> sharedMemberships,
-                       int nextMembershipId) {
+            ObservableList<Membership> sharedMemberships) {
+        ObservableList<Member> sourceMembers = Objects.requireNonNull(members, "Member data must not be null.");
         memberships = Objects.requireNonNull(sharedMemberships, "Membership data must not be null.");
         resultMembership = null;
         saved = false;
-        membershipIdField.setText(Integer.toString(nextMembershipId));
-        memberComboBox.setItems(members);
+        membershipIdField.setText("Assigned when saved");
+        membershipIdField.setDisable(true);
+
+        // Wrap shared members in a FilteredList backing memberComboBox
+        filteredMembers = new FilteredList<>(sourceMembers, member -> true);
+        memberComboBox.setItems(filteredMembers);
         memberComboBox.setButtonCell(new MemberListCell());
         memberComboBox.setCellFactory(list -> new MemberListCell());
         memberComboBox.setValue(null);
-        feeField.setText("0");
-        enabledCheckBox.setSelected(true);
+        memberComboBox.setPromptText("Select a member");
+        if (memberSearchField != null) {
+            memberSearchField.setPromptText(MEMBER_SEARCH_PROMPT);
+            memberSearchField.clear();
+        }
+
+        feeField.setText("500000");
+        updatePaymentSummary("500000");
         hideValidation();
+    }
+
+    private void setMemberSearchEnabled(boolean enabled) {
+        if (memberSearchField == null) {
+            return;
+        }
+        memberSearchField.clear();
+        memberSearchField.setDisable(!enabled);
+        memberSearchField.setVisible(enabled);
+        memberSearchField.setManaged(enabled);
+    }
+
+    private void applyMemberFilter(String rawQuery) {
+        if (filteredMembers == null || (memberSearchField != null && memberSearchField.isDisabled())) {
+            return;
+        }
+
+        String normalizedQuery = SearchText.normalize(rawQuery);
+
+        filteredMembers.setPredicate(member -> matchesMemberSearch(member, normalizedQuery));
+
+        // Clear selection if the previously chosen member no longer matches the active
+        // filter
+        Member currentSelection = memberComboBox.getValue();
+        if (currentSelection != null && !filteredMembers.contains(currentSelection)) {
+            memberComboBox.setValue(null);
+        }
+
+        memberComboBox.setPromptText(
+                filteredMembers.isEmpty() ? "No matching members" : "Select a member");
+    }
+
+    static boolean matchesMemberSearch(Member member, String rawQuery) {
+        if (member == null) {
+            return false;
+        }
+        String normalizedQuery = SearchText.normalize(rawQuery);
+        if (normalizedQuery.isEmpty()) {
+            return true;
+        }
+        return Integer.toString(member.getMemberId()).contains(normalizedQuery)
+                || SearchText.contains(member.getFullName(), normalizedQuery)
+                || SearchText.contains(member.getPhone(), normalizedQuery)
+                || SearchText.contains(member.getEmail(), normalizedQuery);
     }
 
     @FXML
@@ -153,12 +235,12 @@ public class MembershipFormDialogController {
         }
 
         resultMembership = new Membership(
-                Integer.parseInt(membershipIdField.getText()),
+                0,
                 member.getMemberId(),
                 startDate,
                 endDate,
                 fee,
-                enabledCheckBox.isSelected());
+                true);
         saved = true;
         closeDialog();
     }
@@ -176,6 +258,22 @@ public class MembershipFormDialogController {
 
     public Membership getResultMembership() {
         return resultMembership;
+    }
+
+    private void updatePaymentSummary(String rawFee) {
+        if (paymentSummaryLabel == null) {
+            return;
+        }
+        String text = rawFee == null ? "" : rawFee.trim();
+        if (text.isEmpty() || !isValidFeeInput(text)) {
+            paymentSummaryLabel.setText("Amount to collect externally: -");
+            return;
+        }
+        BigDecimal amount = new BigDecimal(text);
+        String formatted = VND_FORMATTER.format(amount) + " VND";
+        paymentSummaryLabel.setText(amount.signum() == 0
+                ? "Amount to collect externally: 0 VND (a 0 VND payment record will be saved)"
+                : "Amount to collect externally: " + formatted);
     }
 
     private void showValidation(String message) {
@@ -217,9 +315,13 @@ public class MembershipFormDialogController {
         @Override
         protected void updateItem(Member member, boolean empty) {
             super.updateItem(member, empty);
-            setText(empty || member == null
-                    ? null
-                    : member.getMemberId() + " - " + member.getFullName());
+            if (empty || member == null) {
+                setText(null);
+            } else {
+                String phone = member.getPhone();
+                String phoneSuffix = (phone == null || phone.isBlank()) ? "" : " (" + phone.trim() + ")";
+                setText(member.getMemberId() + " - " + member.getFullName() + phoneSuffix);
+            }
         }
     }
 }
