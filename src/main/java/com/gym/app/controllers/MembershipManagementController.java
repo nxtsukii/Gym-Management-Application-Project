@@ -15,6 +15,7 @@ import com.gym.app.models.Membership;
 import com.gym.app.models.PaymentRecord;
 import com.gym.app.services.MembershipService;
 import com.gym.app.services.PaymentService;
+import com.gym.app.utils.AlertUtil;
 import com.gym.app.utils.SearchText;
 
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -26,6 +27,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -33,8 +35,10 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.stage.Modality;
 import javafx.stage.Screen;
@@ -85,6 +89,7 @@ public class MembershipManagementController {
         statusFilterComboBox.getItems().setAll(ALL_STATUSES, "Active", "Expired", "Inactive");
         statusFilterComboBox.setValue(ALL_STATUSES);
         setupTableColumns();
+        setupMembershipRowClick();
         membershipTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
     }
 
@@ -203,6 +208,80 @@ public class MembershipManagementController {
                 setGraphic(buttons);
             }
         });
+    }
+
+    private void setupMembershipRowClick() {
+        membershipTable.setRowFactory(table -> {
+            TableRow<Membership> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getButton() != MouseButton.PRIMARY
+                        || event.getClickCount() != 1
+                        || row.isEmpty()
+                        || isActionsColumnClick(event.getTarget())) {
+                    return;
+                }
+                showMemberDetails(row.getItem());
+            });
+            return row;
+        });
+    }
+
+    private boolean isActionsColumnClick(Object target) {
+        if (!(target instanceof Node)) {
+            return false;
+        }
+        Node node = (Node) target;
+        while (node != null) {
+            if (node instanceof TableCell<?, ?> cell) {
+                return cell.getTableColumn() == actionsColumn;
+            }
+            node = node.getParent();
+        }
+        return false;
+    }
+
+    private void showMemberDetails(Membership membership) {
+        Member member = getMember(membership.getMemberId());
+        Window owner = membershipTable.getScene() == null
+                ? null
+                : membershipTable.getScene().getWindow();
+        if (member == null) {
+            AlertUtil.showWarning(
+                    owner,
+                    "Member Details Unavailable",
+                    "Member " + membership.getMemberId() + " could not be found.");
+            return;
+        }
+
+        URL resource = getClass().getResource(
+                "/views/frontdesk/MemberContactDetailsDialog.fxml");
+        URL stylesheet = getClass().getResource("/css/app.css");
+        if (resource == null || stylesheet == null) {
+            showBanner("Unable to open member details.", "banner-error");
+            return;
+        }
+
+        try {
+            FXMLLoader loader = new FXMLLoader(resource);
+            Parent root = loader.load();
+            MemberContactDetailsDialogController dialogController = loader.getController();
+            dialogController.setMember(member);
+
+            Stage dialogStage = new Stage();
+            dialogStage.initModality(Modality.APPLICATION_MODAL);
+            if (owner != null) {
+                dialogStage.initOwner(owner);
+            }
+            dialogStage.setTitle("Member Contact Details");
+            dialogStage.setResizable(false);
+            Scene scene = new Scene(root);
+            scene.getStylesheets().add(stylesheet.toExternalForm());
+            dialogStage.setScene(scene);
+            dialogStage.showAndWait();
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to open member contact details dialog.", e);
+            showBanner("Unable to open member details.", "banner-error");
+        }
     }
 
     private TableCell<Membership, LocalDate> createDateCell() {

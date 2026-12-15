@@ -527,6 +527,22 @@
     -fx-font-weight: bold;
 }
 
+.detail-copy-field {
+    -fx-control-inner-background: #f8fafc;
+    -fx-background-color: #f8fafc;
+    -fx-background-radius: 6px;
+    -fx-border-color: #d0d5dd;
+    -fx-border-radius: 6px;
+    -fx-border-width: 1px;
+    -fx-text-fill: #172033;
+    -fx-font-size: 13px;
+    -fx-padding: 7px 10px;
+}
+
+.detail-copy-field:focused {
+    -fx-border-color: #2563eb;
+}
+
 .input-field-error {
     -fx-border-color: #dc2626;
     -fx-background-color: #fffafa;
