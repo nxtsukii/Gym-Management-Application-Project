@@ -48,13 +48,13 @@ public class StubAuthService {
                 "USR-001",
                 "owner",
                 "owner123",
-                "Tran Minh Quan",
+                "Owner/Manager",
                 Role.OWNER));
         registerAccount(new StubAccount(
                 "USR-002",
                 "staff",
                 "staff123",
-                "Le Hoang Mai",
+                "Front Desk Staff",
                 Role.STAFF));
     }
 
